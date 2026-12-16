@@ -28,34 +28,18 @@ struct ContentView: View {
         }
         .animation(.easeOut(duration: 0.2), value: model.sidebarVisible)
         .overlay(alignment: .topLeading) {
-            // Title-bar strip: [traffic lights] [sidebar] [settings] … [+]
-            ZStack(alignment: .leading) {
-                if model.sidebarVisible {
-                    NewSessionButton()
-                        .frame(width: 250 - 8, alignment: .trailing) // at the sidebar's right edge
-                }
-                // With the sidebar shown the buttons must stop short of the +;
-                // the Agent | Review switch drops its labels when they don't fit.
-                ViewThatFits(in: .horizontal) {
-                    TitleBarButtons(compact: false)
-                    TitleBarButtons(compact: true)
-                }
-                .frame(
-                    maxWidth: model.sidebarVisible ? max(0, 250 - 8 - 28 - 6 - model.titleBar.leading) : nil,
-                    alignment: .leading
-                )
+            TitleBarButtons()
                 .padding(.leading, model.titleBar.leading)
-            }
-            .frame(height: model.titleBar.height - model.titleBar.topInset)
-            .padding(.top, model.titleBar.topInset)
+                .frame(width: model.sidebarVisible ? 250 - 8 : nil)
+                .frame(height: model.titleBar.height - model.titleBar.topInset)
+                .padding(.top, model.titleBar.topInset)
         }
         // Draw under the transparent title bar instead of leaving a strip.
         .ignoresSafeArea()
-        .background(MainWindowMarker(light: model.chatAppearance))
+        .background(MainWindowMarker())
         .frame(minWidth: 900, minHeight: 520)
         .modifier(DeleteDialog())
         .modifier(CloseDialog())
-        .environment(\.colorScheme, model.chatAppearance ? .light : .dark)
     }
 
     @ViewBuilder
@@ -63,26 +47,7 @@ struct ContentView: View {
         if model.isDraftSelected {
             SessionSetupView()
         } else if let session = model.selectedSession {
-            // Review covers the terminal, which stays mounted underneath
-            // (its surfaces must never leave the window). Once opened, the
-            // review stays mounted too, hidden on Agent, so it keeps drafts,
-            // scroll and toggles.
-            let reviewing = model.reviews.isShowing(session.id)
-            let chatting = model.showsChat(session) && !reviewing
-            ZStack {
-                TerminalContainer(session: session)
-                    .opacity(reviewing || chatting ? 0 : 1)
-                    .allowsHitTesting(!reviewing && !chatting)
-                if chatting {
-                    ChatView(session: session).id(session.id)
-                }
-                if model.reviews.openFor == session.id {
-                    ReviewPanel(session: session)
-                        .id(session.id)
-                        .opacity(reviewing ? 1 : 0)
-                        .allowsHitTesting(reviewing)
-                }
-            }
+            TerminalContainer(session: session)
         } else {
             emptyDetail
         }
@@ -107,12 +72,8 @@ struct ContentView: View {
 /// Registers the window this view lives in as Simul's main window, so only
 /// that one gets the custom chrome (see AppDelegate.configureMainWindow).
 private struct MainWindowMarker: NSViewRepresentable {
-    let light: Bool
     func makeNSView(context: Context) -> NSView { Marker() }
-    func updateNSView(_ nsView: NSView, context: Context) {
-        guard let window = nsView.window else { return }
-        AppDelegate.updateAppearance(window, light: light)
-    }
+    func updateNSView(_ nsView: NSView, context: Context) {}
 
     final class Marker: NSView {
         override func viewDidMoveToWindow() {
@@ -125,79 +86,23 @@ private struct MainWindowMarker: NSViewRepresentable {
 /// Small buttons beside the traffic lights.
 private struct TitleBarButtons: View {
     @Environment(AppModel.self) private var model
-    let compact: Bool
 
     var body: some View {
         HStack(spacing: 2) {
             TitleBarButton(systemImage: "sidebar.left", help: "Toggle sidebar  ⌘B") {
                 model.sidebarVisible.toggle()
             }
-            if let session = model.selectedSession, !model.isDraftSelected {
-                ModeSwitch(session: session, compact: compact)
-            }
             SettingsLink {
                 TitleBarIcon(systemImage: "gearshape")
             }
             .buttonStyle(.plain)
             .help("Settings  ⌘,")
-        }
-    }
-}
-
-/// Agent | Chat | Review: what the detail area shows for the session.
-/// Chat is available for Claude and Codex.
-private struct ModeSwitch: View {
-    @Environment(AppModel.self) private var model
-    let session: Session
-    /// Icons instead of labels, for a narrow title bar.
-    let compact: Bool
-
-    enum Mode { case agent, chat, review }
-
-    var body: some View {
-        let reviewing = model.reviews.isShowing(session.id)
-        let chatting = model.showsChat(session) && !reviewing
-        HStack(spacing: 0) {
-            segment("Agent", icon: "terminal", .agent, on: !reviewing && !chatting)
-            if model.supportsChat(session) {
-                segment("Chat", icon: "bubble.left.and.bubble.right", .chat, on: chatting)
+            if model.sidebarVisible {
+                Spacer(minLength: 6)
+                TitleBarButton(systemImage: "plus", help: "New session  ⌘N") {
+                    model.createDraft()
+                }
             }
-            segment("Review", icon: "plus.forwardslash.minus", .review, on: reviewing)
-        }
-        .padding(2)
-        .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.06)))
-        .help("Chat  ⇧⌘C · Review  ⇧⌘R")
-    }
-
-    private func segment(_ title: String, icon: String, _ mode: Mode, on: Bool) -> some View {
-        Button {
-            guard !on else { return }
-            // Review leaves the Agent/Chat choice alone, so ⇧⌘R returns to it.
-            if mode != .review { model.chooseChat(session, showing: mode == .chat) }
-            if (mode == .review) != model.reviews.isShowing(session.id) { model.reviews.toggle(session) }
-        } label: {
-            Group {
-                if compact { Image(systemName: icon) } else { Text(title) }
-            }
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(on ? Color.primary : Theme.secondaryText)
-            .padding(.horizontal, compact ? 6 : 8)
-            .frame(height: 18)
-            .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(on ? 0.12 : 0)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
-
-private struct NewSessionButton: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        TitleBarButton(systemImage: "plus", help: "New session  ⌘N") {
-            model.createDraft()
         }
     }
 }

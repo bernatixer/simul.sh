@@ -3,7 +3,6 @@ import SwiftUI
 /// Session cards with their launch folder and attention/progress feedback;
 /// archived sessions live behind a footer button (popover), out of the way.
 struct SidebarView: View {
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(AppModel.self) private var model
     @FocusState private var renameFocused: Bool
@@ -29,7 +28,6 @@ struct SidebarView: View {
     @AppStorage(Preferences.Key.showDetails) private var showDetails = true
     @AppStorage(Preferences.Key.showLimits) private var showLimits = true
     @State private var archiveHovered = false
-    @State private var hoveredSession: Session.ID?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -105,7 +103,6 @@ struct SidebarView: View {
         }
         .padding(.bottom, 10)
         .foregroundStyle(Theme.primaryText)
-        .tint(scheme == .light ? Theme.chatAccent : Color.accentColor)
         // The + lives in the title bar now; starting a new session still
         // saves an open rename.
         .onChange(of: showLimits) { _, shown in
@@ -200,7 +197,7 @@ struct SidebarView: View {
             HStack(spacing: 6) {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(Theme.mutedText)
+                    .foregroundStyle(Theme.secondaryText)
                     .rotationEffect(.degrees(collapsed ? -90 : 0))
                     .frame(width: 14, height: 14)
                 Image(systemName: "folder")
@@ -212,7 +209,7 @@ struct SidebarView: View {
                 }
                 Text("\(sessions.count)")
                     .font(.system(size: 10).monospacedDigit())
-                    .foregroundStyle(Theme.mutedText)
+                    .foregroundStyle(Theme.secondaryText)
             }
             .foregroundStyle(Theme.secondaryText)
             .padding(.horizontal, 6)
@@ -315,13 +312,13 @@ struct SidebarView: View {
         return HStack(alignment: .top, spacing: 8) {
             Text(verbatim: slot.map(String.init) ?? "")
                 .font(.system(size: 9, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(Theme.mutedText)
+                .foregroundStyle(Theme.secondaryText)
                 .frame(width: 6, height: 36, alignment: .leading)
 
             agentIcon(for: session)
                 .frame(width: 20, height: 20)
                 .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 8).fill(scheme == .light ? Color.clear : Color.primary.opacity(selected ? 0.10 : 0.06)))
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(selected ? 0.10 : 0.06)))
                 // Working: a streak of light circles the tile, the app's
                 // orbit idea; easy to spot at a glance on a dark card.
                 .overlay {
@@ -333,7 +330,7 @@ struct SidebarView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
-                    titleView(for: session, selected: selected)
+                    titleView(for: session)
                         .fontWeight(attention || selected ? .semibold : .regular)
                         .frame(height: 17)
                     Spacer(minLength: 4)
@@ -343,7 +340,7 @@ struct SidebarView: View {
                 }
                 .frame(minHeight: showDetails ? 17 : 36)
                 if showDetails {
-                    details(for: session, selected: selected)
+                    details(for: session)
                 }
             }
         }
@@ -352,11 +349,7 @@ struct SidebarView: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
-        .background(cardBackground(selected: selected, attention: attention, hovered: hoveredSession == session.id))
-        .onHover { inside in
-            let hovered = inside ? session.id : (hoveredSession == session.id ? nil : hoveredSession)
-            if hoveredSession != hovered { hoveredSession = hovered }
-        }
+        .background(cardBackground(selected: selected, attention: attention))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help("Started in \(session.workingDirectory)")
         .animation(.easeOut(duration: 0.25), value: attention)
@@ -379,19 +372,19 @@ struct SidebarView: View {
         }
     }
 
-    private func details(for session: Session, selected: Bool) -> some View {
+    private func details(for session: Session) -> some View {
         Text(verbatim: (session.workingDirectory as NSString).abbreviatingWithTildeInPath)
             .lineLimit(1)
             .truncationMode(.head) // keep the folder name visible
             .font(.system(size: 10.5))
-            .foregroundStyle(scheme == .light && selected ? Theme.primaryText : Theme.secondaryText)
+            .foregroundStyle(Theme.secondaryText)
     }
 
     /// Unread sessions get a soft accent wash instead of a loud border.
     @ViewBuilder
-    private func cardBackground(selected: Bool, attention: Bool, hovered: Bool) -> some View {
+    private func cardBackground(selected: Bool, attention: Bool) -> some View {
         RoundedRectangle(cornerRadius: 8)
-            .fill(scheme == .light ? (selected ? Theme.chatSelection : hovered ? Theme.chatHover : .clear) : Color.primary.opacity(selected ? 0.22 : 0.05))
+            .fill(Color.primary.opacity(selected ? 0.22 : 0.05))
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
                     .fill(Color.accentColor.opacity(attention ? 0.10 : 0))
@@ -399,7 +392,7 @@ struct SidebarView: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
                     .strokeBorder(
-                        scheme == .light ? (contrast == .increased ? Theme.secondaryText : .clear) : attention
+                        attention
                             ? Color.accentColor.opacity(0.35) : (selected ? Color.primary.opacity(0.18) : Color.primary.opacity(0.07)),
                         lineWidth: contrast == .increased ? 1.5 : 1
                     )
@@ -408,12 +401,11 @@ struct SidebarView: View {
 
     @ViewBuilder
     private func agentIcon(for session: Session) -> some View {
-        if let logo = ProviderIcon.image(for: session.agentID, darkBackground: scheme == .dark) {
+        if let logo = ProviderIcon.image(for: session.agentID, darkBackground: true) {
             Image(nsImage: logo)
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
-                .colorMultiply(Theme.providerTint(session.agentID, light: scheme == .light))
         } else {
             Image(systemName: "terminal")
                 .font(.system(size: 11))
@@ -422,7 +414,7 @@ struct SidebarView: View {
     }
 
     @ViewBuilder
-    private func titleView(for session: Session, selected: Bool) -> some View {
+    private func titleView(for session: Session) -> some View {
         if model.renaming == session.id {
             // Same font and position as the title, in a subtle accent-bordered
             // field. Return commits, Escape cancels, clicking away commits.
@@ -673,7 +665,7 @@ private struct EmptySessions: View {
                     .foregroundStyle(.primary)
                 Text("⌘N")
                     .font(.system(size: 10.5, weight: .medium).monospaced())
-                    .foregroundStyle(Theme.mutedText)
+                    .foregroundStyle(Theme.secondaryText)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 140)
@@ -709,7 +701,6 @@ private struct UnreadBadge: View {
 
 /// Archived sessions, newest first, with how long ago each was archived.
 private struct ArchivePopover: View {
-    @Environment(\.colorScheme) private var scheme
     let model: AppModel
     let dismiss: () -> Void
     @State private var hovered: Session.ID?
@@ -745,8 +736,8 @@ private struct ArchivePopover: View {
         let selected = model.selectedSessionID == session.id
         return HStack(spacing: 10) {
             Group {
-                if let logo = ProviderIcon.image(for: session.agentID, darkBackground: scheme == .dark) {
-                    Image(nsImage: logo).resizable().interpolation(.high).scaledToFit().colorMultiply(Theme.providerTint(session.agentID, light: scheme == .light))
+                if let logo = ProviderIcon.image(for: session.agentID, darkBackground: true) {
+                    Image(nsImage: logo).resizable().interpolation(.high).scaledToFit()
                 } else {
                     Image(systemName: "terminal").foregroundStyle(Theme.secondaryText)
                 }
@@ -767,7 +758,7 @@ private struct ArchivePopover: View {
             TimelineView(.everyMinute) { context in
                 Text(RelativeAge.short(context.date.timeIntervalSince(model.archivedDate(session))))
                     .font(.system(size: 10.5).monospacedDigit())
-                    .foregroundStyle(Theme.mutedText)
+                    .foregroundStyle(Theme.secondaryText)
             }
             .help("Archived \(model.archivedDate(session).formatted(date: .abbreviated, time: .shortened))")
         }
@@ -790,7 +781,6 @@ private struct ArchivePopover: View {
 /// Sleeping sessions, most recent first, with how long each has slept.
 /// Selecting one wakes it. The header collapses the list.
 private struct SleepingSection: View {
-    @Environment(\.colorScheme) private var scheme
     let model: AppModel
     @AppStorage("sidebar.sleepingCollapsed") private var collapsed = false
     @State private var hovered: Session.ID?
@@ -808,10 +798,10 @@ private struct SleepingSection: View {
                     Spacer()
                     Text("\(sleeping.count)")
                         .font(.system(size: 10).monospacedDigit())
-                        .foregroundStyle(Theme.mutedText)
+                        .foregroundStyle(Theme.secondaryText)
                     Image(systemName: "chevron.down")
                         .font(.system(size: 8, weight: .semibold))
-                        .foregroundStyle(Theme.mutedText)
+                        .foregroundStyle(Theme.secondaryText)
                         .rotationEffect(.degrees(collapsed ? -90 : 0))
                 }
                 .contentShape(Rectangle())
@@ -828,7 +818,7 @@ private struct SleepingSection: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(scheme == .light ? .white : Color.primary.opacity(0.03)))
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.03)))
         .padding(.horizontal, 8)
         .padding(.top, 6)
     }
@@ -836,8 +826,8 @@ private struct SleepingSection: View {
     private func row(_ session: Session) -> some View {
         HStack(spacing: 8) {
             Group {
-                if let logo = ProviderIcon.image(for: session.agentID, darkBackground: scheme == .dark) {
-                    Image(nsImage: logo).resizable().interpolation(.high).scaledToFit().colorMultiply(Theme.providerTint(session.agentID, light: scheme == .light))
+                if let logo = ProviderIcon.image(for: session.agentID, darkBackground: true) {
+                    Image(nsImage: logo).resizable().interpolation(.high).scaledToFit()
                 } else {
                     Image(systemName: "terminal").foregroundStyle(Theme.secondaryText)
                 }
@@ -854,7 +844,7 @@ private struct SleepingSection: View {
                 TimelineView(.everyMinute) { context in
                     Text(RelativeAge.short(context.date.timeIntervalSince(slept)))
                         .font(.system(size: 10).monospacedDigit())
-                        .foregroundStyle(Theme.mutedText)
+                        .foregroundStyle(Theme.secondaryText)
                 }
                 .help("Asleep since \(slept.formatted(date: .abbreviated, time: .shortened)); select to wake")
             }
@@ -875,7 +865,6 @@ private struct SleepingSection: View {
 /// Plan limits, one row per agent (its windows side by side). The header
 /// collapses it to a one-line summary. Hover for reset time and data age.
 private struct UsageSection: View {
-    @Environment(\.colorScheme) private var scheme
     let usage: [AgentUsage]
     @AppStorage("sidebar.limitsCollapsed") private var collapsed = false
     /// Hovered window ("claude.5h"): its percent turns into a reset countdown.
@@ -895,7 +884,7 @@ private struct UsageSection: View {
                         if collapsed { summary }
                         Image(systemName: "chevron.down")
                             .font(.system(size: 8, weight: .semibold))
-                            .foregroundStyle(Theme.mutedText)
+                            .foregroundStyle(Theme.secondaryText)
                             .rotationEffect(.degrees(collapsed ? -90 : 0))
                     }
                     .contentShape(Rectangle())
@@ -913,7 +902,7 @@ private struct UsageSection: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(scheme == .light ? .white : Color.primary.opacity(0.03)))
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.03)))
         .padding(.horizontal, 8)
         .padding(.top, 6)
     }
@@ -982,8 +971,8 @@ private struct UsageSection: View {
 
     private func logo(_ agentID: String) -> some View {
         Group {
-            if let image = ProviderIcon.image(for: agentID, darkBackground: scheme == .dark) {
-                Image(nsImage: image).resizable().interpolation(.high).scaledToFit().colorMultiply(Theme.providerTint(agentID, light: scheme == .light))
+            if let image = ProviderIcon.image(for: agentID, darkBackground: true) {
+                Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
             } else {
                 Image(systemName: "terminal").foregroundStyle(Theme.secondaryText)
             }
@@ -1010,13 +999,12 @@ private struct UsageSection: View {
 }
 
 private struct UsageBar: View {
-    @Environment(\.colorScheme) private var scheme
     let percent: Double
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule().fill(scheme == .light ? Theme.chatTrack : Color.primary.opacity(0.08))
+                Capsule().fill(Color.primary.opacity(0.08))
                 Capsule()
                     .fill(color)
                     .frame(width: max(3, proxy.size.width * min(percent, 100) / 100))

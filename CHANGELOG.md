@@ -10,6 +10,17 @@ section renamed to `## [X.Y.Z] - YYYY-MM-DD` and uses it as the release notes.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-16
+
+### Changed
+- All sessions now open directly in Ghostty. Simul keeps existing session
+  names and conversation IDs. New sessions with no title use the launch
+  folder’s name until you rename them.
+- Removed the native Chat view, the mode switch and ⇧⌘C. Simul leaves old
+  drafts, attachments and queued messages on disk and never sends them.
+- Removed the Review panel and ⇧⌘R. Simul leaves existing review files and
+  Git worktrees on disk.
+
 ## [0.11.0] - 2026-11-16
 
 ### Changed
@@ -326,7 +337,8 @@ First version, built and run locally.
   the terminal's background color.
 - Session metadata stored as versioned JSON with a backup copy.
 
-[Unreleased]: https://github.com/bernatixer/simul.sh/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/bernatixer/simul.sh/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/bernatixer/simul.sh/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/bernatixer/simul.sh/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/bernatixer/simul.sh/compare/v0.9.0...v0.10.0
 [0.4.1]: https://github.com/bernatixer/simul.sh/compare/v0.4.0...v0.4.1

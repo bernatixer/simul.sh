@@ -55,15 +55,21 @@ func registerStoreTests() {
             fileURL: dir.appendingPathComponent("sessions.json"),
             backupURL: dir.appendingPathComponent("sessions.json.prev")
         )
-        let sessions = [
-            Session(title: "Auth refactor", workingDirectory: "/Users/me/code/app", agentID: "claude"),
-            Session(title: "Billing", workingDirectory: "/Users/me/code/app", agentID: "codex", sortOrder: 1),
+        var sessions = [
+            Session(title: "Auth refactor", workingDirectory: "/Users/me/code/app", agentID: "claude",
+                    agentSessionID: UUID().uuidString.lowercased()),
+            Session(title: "Billing", workingDirectory: "/Users/me/code/app", agentID: "codex", sortOrder: 1,
+                    agentSessionID: UUID().uuidString.lowercased()),
         ]
+        sessions[0].titleOrigin = .prompt
+        sessions[1].titleOrigin = .provider
         store.save(sessions)
         let loaded = store.load()
         expectEqual(loaded.count, 2, "session count preserved")
         expectEqual(loaded.map(\.id), sessions.map(\.id), "ids and order preserved")
         expectEqual(loaded.map(\.title), sessions.map(\.title), "titles preserved")
+        expectEqual(loaded.map(\.titleOrigin), sessions.map(\.titleOrigin), "saved title origins preserved")
+        expectEqual(loaded.map(\.agentSessionID), sessions.map(\.agentSessionID), "each session keeps its conversation ID")
         expectEqual(loaded.map(\.workingDirectory), sessions.map(\.workingDirectory), "directories preserved")
         // Dates are ISO8601 (second precision); compare within tolerance.
         for (a, b) in zip(loaded, sessions) {

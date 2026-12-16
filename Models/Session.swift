@@ -129,19 +129,11 @@ struct Session: Identifiable, Codable, Hashable {
         try c.encodeIfPresent(folderTitle, forKey: .folderTitle)
     }
 
-    @discardableResult
-    mutating func useTitle(_ suggestion: String, origin: TitleOrigin) -> Bool {
-        guard origin == .provided || titleOrigin != .provided,
-              origin != .prompt || titleOrigin == .placeholder else { return false }
-        let name: String
-        if origin == .provided { name = suggestion.trimmingCharacters(in: .whitespacesAndNewlines) }
-        else {
-            let words = suggestion.prefix(300).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            name = words.count > 70 ? String(words.prefix(69)) + "…" : words
-        }
-        guard !name.isEmpty, title != name || titleOrigin != origin else { return false }
-        title = name
-        titleOrigin = origin
+    mutating func rename(to title: String) -> Bool {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, self.title != name || titleOrigin != .provided else { return false }
+        self.title = name
+        titleOrigin = .provided
         return true
     }
 }

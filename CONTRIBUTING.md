@@ -40,11 +40,8 @@ is an OSC 8 link. To upgrade,
 bump the submodule, refresh the patch, rebuild, and smoke-test agents, vim,
 Unicode, mouse, clipboard, IME and resize.
 
-## Vendored tree-sitter
+## Testing the interface
 
-`Vendor/tree-sitter` (core plus the Python, JavaScript and TypeScript/TSX
-grammars) is never edited by hand: to change a version, edit its tag and
-sha256 in `scripts/fetch-tree-sitter.sh` and re-run it.
-
-Chat's native reading-position checks run with `scripts/check-chat-reading.sh`.
-They use an owned, hidden AppKit window and leave the running Simul alone.
+To drive a test copy, launch it with `SIMUL_DEV_HOOKS=1` and a separate
+`SIMUL_DATA_DIR`. Write commands from `App/DevHooks.swift` to `devcmd` in
+that folder, send SIGUSR1 to the test copy's PID and read `devlog`.

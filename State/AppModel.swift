@@ -46,16 +46,11 @@ final class AppModel {
                sessions.contains(where: { $0.id == oldValue }) {
                 previousSessionID = oldValue
             }
-            // The review panel only shows for the selected session: close it so it stops running git.
-            if let open = reviews.openFor, open != selectedSessionID { reviews.close() }
         }
     }
 
     /// The session viewed before the current one (⌃⇥ goes back to it).
     private(set) var previousSessionID: Session.ID?
-
-    /// One Agent / Chat choice across sessions. Reviews keep this choice.
-    var showingChat = true
 
     /// Folders shown as one line in the sidebar. Not saved.
     var collapsedFolders: Set<UUID> = []
@@ -118,8 +113,8 @@ final class AppModel {
     var draft: Session?
 
     /// Sessions with an in-flight launch, to avoid duplicate spawns.
-    var launching: Set<UUID> = []
-    @ObservationIgnored var launchGeneration: [UUID: UUID] = [:]
+    private var launching: Set<UUID> = []
+    @ObservationIgnored private var launchGeneration: [UUID: UUID] = [:]
 
     func isLaunching(_ session: Session) -> Bool {
         launching.contains(session.id)
@@ -129,8 +124,6 @@ final class AppModel {
     let backend: SessionBackend
     let resolver: ExecutableResolver
     let hostCenter = TerminalHostCenter()
-    let reviews: ReviewCenter
-    let chats = ChatCenter()
 
     /// Built-in agents plus the user's extra arguments (Settings ▸ Agents).
     var agents: [AgentDefinition] {
@@ -145,12 +138,8 @@ final class AppModel {
         self.store = store
         self.backend = backend
         self.resolver = resolver
-        reviews = ReviewCenter(resolver: resolver)
-        reviews.transcriptID = { [weak self] session in self?.claudeTranscriptID(session) }
-        reviews.isWorking = { [weak self] id in self?.isWorking(id) ?? true }
         AppDelegate.appModel = self // quit guard needs live-session state
         notifier.onOpen = { [weak self] id in self?.openFromNotification(id) }
-        chats.onEvent = { [weak self] id, event in self?.chatEvent(id, event) }
     }
 
     // MARK: - Derived
@@ -200,7 +189,7 @@ final class AppModel {
 
     /// Number of sessions with live processes (used by the quit guard).
     var liveSessionCount: Int {
-        sessions.filter { hostCenter.hasHost(for: $0.id) || chats.connected.contains($0.id) }.count
+        sessions.filter { hostCenter.hasHost(for: $0.id) }.count
     }
 
     var isDraftSelected: Bool {
@@ -213,7 +202,6 @@ final class AppModel {
     }
 
     func isRunning(_ session: Session) -> Bool {
-        if chats.connected.contains(session.id) { return true }
         // Direct mode: the surface IS the process.
         return backend.processesOutliveApp
             ? runningIDs.contains(session.id)
@@ -225,23 +213,8 @@ final class AppModel {
     }
 
     /// Claude's conversation id for the session; nil for other agents.
-    func claudeTranscriptID(_ session: Session) -> String? {
+    private func claudeTranscriptID(_ session: Session) -> String? {
         agent(for: session)?.resume == .claude ? session.agentSessionID : nil
-    }
-
-    func supportsChat(_ session: Session) -> Bool {
-        session.agentID == "claude" || session.agentID == "codex"
-    }
-
-    func showsChat(_ session: Session) -> Bool {
-        showingChat && supportsChat(session)
-    }
-
-    /// Agent ⇄ Chat (⇧⌘C), from Review too.
-    func toggleChat(_ session: Session) {
-        let showing = showsChat(session) && !reviews.isShowing(session.id)
-        if reviews.isShowing(session.id) { reviews.hide() }
-        chooseChat(session, showing: !showing)
     }
 
     // MARK: - Lifecycle
@@ -445,35 +418,28 @@ final class AppModel {
     /// Starts the session's process (if needed) and attaches a terminal,
     /// resuming the session's own agent conversation when there is one.
     func launch(_ session: Session) async {
-        if showsChat(session) {
-            await startChat(session)
-            return
-        }
-        guard !chats.connected.contains(session.id) else { return }
         guard !launching.contains(session.id) else { return }
         launching.insert(session.id)
+        // boffin: Closing a session invalidates its launch even while the backend is starting.
         let token = UUID()
         launchGeneration[session.id] = token
         defer {
             if launching.contains(session.id) { launching.remove(session.id) }
-            if launchGeneration[session.id] == token, showsChat(session) { Task { await startChat(session) } }
+            launchGeneration[session.id] = nil
         }
 
-        if let pid = chats.closingProcess(session.id), !(await waitForChatExit(pid)) { return }
-
-        launchErrors[session.id] = nil
+        if launchErrors[session.id] != nil { launchErrors[session.id] = nil }
         guard let agent = agent(for: session) else { return }
         let conversation = await prepareConversation(for: session.id, agent: agent)
         guard let session = sessions.first(where: { $0.id == session.id }) else { return }
-        guard launchGeneration[session.id] == token, !session.isArchived, session.sleptAt == nil, !showsChat(session) else { return }
+        guard launchGeneration[session.id] == token, !session.isArchived, session.sleptAt == nil else { return }
         do {
             if try await !backend.exists(session) {
                 try await backend.create(session, agent: agent, conversation: conversation)
             }
             await refreshRunning()
-            guard launchGeneration[session.id] == token, !showsChat(session),
-                  sessions.contains(where: { $0.id == session.id && !$0.isArchived && $0.sleptAt == nil }),
-                  !chats.connected.contains(session.id) else {
+            guard launchGeneration[session.id] == token,
+                  sessions.contains(where: { $0.id == session.id && !$0.isArchived && $0.sleptAt == nil }) else {
                 if backend.processesOutliveApp { try? await backend.stop(session) }
                 return
             }
@@ -597,7 +563,6 @@ final class AppModel {
                 guard !Task.isCancelled, let self, self.sessionProgress[id] == nil else { return }
                 self.turnEndChecks[id] = nil
                 self.workingSince.removeValue(forKey: id)
-                self.reviews.turnEnded(id)
                 if self.selectedSessionID != id || !NSApp.isActive {
                     self.turnEndAttention.insert(id)
                 }
@@ -628,7 +593,7 @@ final class AppModel {
     /// that never got a message can't claim another session's thread.
     /// ponytail: two Codex sessions in one folder, started together, can
     /// still swap; a per-session thread id from Codex itself would fix it.
-    func discoverCodexThread(_ id: Session.ID) {
+    private func discoverCodexThread(_ id: Session.ID) {
         guard let session = sessions.first(where: { $0.id == id }), session.agentSessionID == nil,
               agent(for: session)?.resume == .codex, let launchedAt = session.lastLaunchedAt else { return }
         let claimed = Set(sessions.compactMap(\.agentSessionID))
@@ -652,7 +617,7 @@ final class AppModel {
     /// session until it's looked at. Text: the agent's own message (e.g. a
     /// permission request), else Claude's last reply from its transcript,
     /// else `fallback`.
-    func flagAttention(_ id: Session.ID, message: String?, fallback: String) {
+    private func flagAttention(_ id: Session.ID, message: String?, fallback: String) {
         guard selectedSessionID != id || !NSApp.isActive,
               !attentionIDs.contains(id),
               let session = sessions.first(where: { $0.id == id }) else { return }
@@ -694,9 +659,8 @@ final class AppModel {
 
     /// Drops the surface (terminating a direct-mode process) and its
     /// transient UI state. Does not trigger auto-archive.
-    func closeTerminal(_ id: Session.ID, invalidatingLaunch: Bool = true) {
-        if invalidatingLaunch { launchGeneration[id] = nil }
-        chats.close(id)
+    private func closeTerminal(_ id: Session.ID) {
+        launchGeneration[id] = nil
         hostCenter.closeHost(for: id)
         starting.remove(id)
         attentionIDs.remove(id)
@@ -712,8 +676,6 @@ final class AppModel {
         try? FileManager.default.removeItem(
             at: Paths.pastedImages.appendingPathComponent(session.id.uuidString, isDirectory: true))
         closeTerminal(session.id)
-        reviews.forget(session.id)
-        chats.forget(session.id)
         sessions.removeAll { $0.id == session.id }
         if selectedSessionID == session.id {
             selectedSessionID = activeSessions.first?.id
@@ -751,7 +713,7 @@ final class AppModel {
     func rename(_ session: Session, to title: String) {
         guard let index = sessions.firstIndex(where: { $0.id == session.id }) else { return }
         var renamed = sessions[index]
-        guard renamed.useTitle(title, origin: .provided) else { return }
+        guard renamed.rename(to: title) else { return }
         sessions[index] = renamed
         persist()
     }
@@ -775,7 +737,6 @@ final class AppModel {
         guard let index = sessions.firstIndex(where: { $0.id == session.id }) else { return }
         if archived {
             closeTerminal(session.id)
-            if reviews.openFor == session.id { reviews.close() }
             if backend.processesOutliveApp {
                 Task {
                     try? await backend.stop(session)

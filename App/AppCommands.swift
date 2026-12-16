@@ -76,17 +76,6 @@ struct AppCommands: Commands {
                 }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
 
-                Button { model.reviews.toggle(session) } label: {
-                    Label("Review Changes", systemImage: "plus.forwardslash.minus")
-                }
-                .keyboardShortcut("r", modifiers: [.command, .shift])
-
-                Button { model.toggleChat(session) } label: {
-                    Label("Chat", systemImage: "bubble.left.and.bubble.right")
-                }
-                .keyboardShortcut("c", modifiers: [.command, .shift])
-                .disabled(!model.supportsChat(session))
-
                 if !session.isArchived, session.sleptAt == nil {
                     Button { model.sleep(session) } label: {
                         Label("Sleep", systemImage: "moon.zzz")

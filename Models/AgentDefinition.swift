@@ -1,7 +1,6 @@
 import Foundation
 
-/// An installed CLI and its launch settings. Chat adapters use the CLI's
-/// structured interface; authentication stays with the provider.
+/// An installed CLI and its launch settings.
 struct AgentDefinition: Identifiable, Codable, Hashable {
     /// Stable identifier, e.g. "claude".
     let id: String

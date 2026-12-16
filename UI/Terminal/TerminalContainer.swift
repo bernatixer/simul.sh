@@ -12,14 +12,11 @@ struct TerminalContainer: View {
     let session: Session
 
     var body: some View {
-        // Under the review or the chat, the surface is hidden: it stops
-        // drawing and gives up the keyboard, and takes it back on return.
-        let reviewing = model.reviews.isShowing(session.id) || model.showsChat(session)
         ZStack {
             ForEach(model.liveSessions) { liveSession in
                 TerminalSurface(
                     host: model.hostCenter.host(for: liveSession),
-                    isActive: liveSession.id == session.id && !reviewing
+                    isActive: liveSession.id == session.id
                 )
                     .opacity(liveSession.id == session.id ? 1 : 0)
                     .allowsHitTesting(liveSession.id == session.id)
@@ -52,7 +49,7 @@ struct TerminalContainer: View {
     /// Only spawn/attach when there is no surface yet — never on plain
     /// switches. Archived sessions start explicitly via their Start button.
     private func ensureSurface() {
-        guard !session.isArchived, !model.showsChat(session), !hasLiveSurface, !model.isLaunching(session) else { return }
+        guard !session.isArchived, !hasLiveSurface, !model.isLaunching(session) else { return }
         Task { await model.launch(session) }
     }
 

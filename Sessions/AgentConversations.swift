@@ -13,9 +13,9 @@ enum AgentConversations {
         claudeTranscript(id: id, claudeDir: claudeDir) != nil
     }
 
-    static let defaultClaudeDir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".claude")
+    private static let defaultClaudeDir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".claude")
 
-    static func claudeTranscript(id: String, claudeDir: URL = defaultClaudeDir) -> URL? {
+    private static func claudeTranscript(id: String, claudeDir: URL) -> URL? {
         let projects = claudeDir.appendingPathComponent("projects")
         let fileManager = FileManager.default
         guard let folders = try? fileManager.contentsOfDirectory(atPath: projects.path) else { return nil }
@@ -40,20 +40,6 @@ enum AgentConversations {
             let blocks = (record["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
             let text = blocks.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }
             if let reply = snippet(text.joined(separator: " ")) { return reply }
-        }
-        return nil
-    }
-
-    /// Where Claude is working now: the `cwd` of the transcript's latest entry
-    /// that has one (it follows `cd` and worktree switches). Call off the main thread.
-    static func claudeCwd(
-        id: String,
-        claudeDir: URL = defaultClaudeDir,
-        tailBytes: Int = 256 * 1024
-    ) -> String? {
-        for line in claudeTailLines(id: id, claudeDir: claudeDir, tailBytes: tailBytes) {
-            if let record = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-               let cwd = record["cwd"] as? String, !cwd.isEmpty { return cwd }
         }
         return nil
     }
@@ -124,46 +110,5 @@ enum AgentConversations {
             }
             .max { $0.0 < $1.0 }
         return newest.map { codexDir.appendingPathComponent($0.1) }
-    }
-}
-
-/// Claude transcripts parsed for the Chat view, kept per conversation so a
-/// reload reads only what Claude appended since. Transcripts reach hundreds
-/// of MB; the first read goes in chunks to bound memory.
-actor ChatTranscripts {
-    static let shared = ChatTranscripts()
-
-    private struct Cached {
-        let url: URL
-        var offset: UInt64 = 0
-        var transcript = ChatTranscript()
-    }
-
-    private var cached: [String: Cached] = [:]
-    private var recent: [String] = []
-
-    /// nil while the transcript doesn't exist (a new session's first turn).
-    func conversation(id: String, claudeDir: URL = AgentConversations.defaultClaudeDir) -> ChatConversation? {
-        let key = claudeDir.standardizedFileURL.path + "/" + id
-        guard var entry = cached[key] ?? AgentConversations.claudeTranscript(id: id, claudeDir: claudeDir).map({ Cached(url: $0) }),
-              let handle = try? FileHandle(forReadingFrom: entry.url) else {
-            cached[key] = nil
-            return nil
-        }
-        defer { try? handle.close() }
-        let size = (try? handle.seekToEnd()) ?? 0
-        if size < entry.offset { entry = Cached(url: entry.url) } // rewritten: start over
-        if size > entry.offset {
-            try? handle.seek(toOffset: entry.offset)
-            while let chunk = try? handle.read(upToCount: 8 << 20), !chunk.isEmpty {
-                entry.transcript.consume(chunk)
-                entry.offset += UInt64(chunk.count)
-            }
-        }
-        cached[key] = entry
-        recent.removeAll { $0 == key }
-        recent.append(key)
-        while recent.count > 2 { cached.removeValue(forKey: recent.removeFirst()) }
-        return entry.transcript.conversation
     }
 }
