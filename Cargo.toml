@@ -1,0 +1,25 @@
+[package]
+name = "simul"
+version = "0.13.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "MIT"
+
+[dependencies]
+gpui = { version = "=0.3.0", default-features = false }
+gpui_platform_macos = { version = "=0.3.0", default-features = false, features = ["font-kit", "runtime_shaders"] }
+raw-window-handle = "=0.6.2"
+async-channel = "=2.5.0"
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
+jiff = { version = "=0.2.46", default-features = false, features = ["std"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+uuid = { version = "=1.29.3", features = ["v4", "serde"] }
+libc = "=0.2.191"
+
+[profile.release]
+strip = true
+lto = "fat"
+codegen-units = 1
+opt-level = "z"

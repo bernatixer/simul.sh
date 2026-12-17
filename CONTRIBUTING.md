@@ -1,20 +1,29 @@
 # Contributing to Simul
 
-Build steps are in the [README](README.md); [AGENTS.md](AGENTS.md) has the
-rules for changes, testing and releases.
+Build steps are in the [README](README.md). [AGENTS.md](AGENTS.md) covers
+live sessions and releases. Keep a test copy separate from the installed app.
 
 ## How it works
 
-- `Sessions/` starts agents and is the only place that knows process
-  details. By default each agent runs directly in its terminal's PTY and
-  lives as long as the app (quitting asks first). A tmux backend exists for
-  processes that outlive the app, but isn't wired to a setting.
-- `Terminal/` is the only place that knows libghostty (`GhosttyBridge/`).
-- `Persistence/` keeps session metadata as versioned JSON in
-  `~/Library/Application Support/Simul/sessions.json`.
-- Everything else is plain SwiftUI + AppKit with `@Observable` state.
+The Rust app starts in `src/main.rs`. Cargo builds the app and compiles the
+Objective-C files in `native/` with Apple's Clang. The Swift 0.12.0 sources
+remain in the checkout for comparison. The app build skips them.
 
-Behavior worth knowing:
+- `src/ui/` draws the GPUI views. `actions.rs` handles user input.
+  `mac.rs`, `native/mac.m` and `native/settings.m` connect the window to
+  AppKit controls, menus, preferences and notifications.
+- `model.rs` owns the session list and its order. `store.rs` reads and
+  writes the same versioned JSON as 0.12.0. It holds a lock on the data
+  folder and checks the previous contents before replacing the file.
+- `sessions.rs` owns terminal lifetimes. `launch.rs` resolves the login
+  environment and builds the command on a worker. A launch can attach a
+  terminal only while its original request is current.
+- `terminal.rs` owns one Ghostty surface per live session. `native/terminal.m`
+  and `native/clipboard.m` call the vendored C API. A hidden terminal keeps
+  its PTY and drops the last Metal frame. `activity.rs` handles turn and
+  notification events. `usage.rs` queries provider limits.
+
+## Session behavior
 
 - **Resume.** Each session is tied to one exact conversation, never "the
   latest in this folder": Claude gets the session's UUID (`--session-id`,
@@ -42,6 +51,29 @@ Unicode, mouse, clipboard, IME and resize.
 
 ## Testing the interface
 
-To drive a test copy, launch it with `SIMUL_DEV_HOOKS=1` and a separate
-`SIMUL_DATA_DIR`. Write commands from `App/DevHooks.swift` to `devcmd` in
-that folder, send SIGUSR1 to the test copy's PID and read `devlog`.
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+scripts/build-app.sh
+python3 -B scripts/test-app.py
+```
+
+The Python checks open a separate process with a private temporary directory,
+test CLIs and a restricted PATH. They check ownership before signaling the
+process. The Rust driver in `src/dev.rs` requires `SIMUL_TEST_MODE=1`,
+`SIMUL_DEV_HOOKS=1` and an absolute `SIMUL_DATA_DIR`. Test mode skips the
+login probe, provider usage checks and conversation discovery.
+
+To compare against 0.12.0, unpack that release into a separate directory.
+The benchmark runs each app with zero, one, five and ten shells. It checks
+that each shell is still running and echoes input after switching.
+
+```sh
+ditto -x -k Build/Simul-0.12.0.zip Build/Swift-0.12.0
+python3 -B scripts/benchmark.py Build/Swift-0.12.0/Simul.app Build/Simul.app --rounds 4
+```
+
+Update the package version in `Cargo.toml` and `Cargo.lock` together before a
+release. The bundle version comes from Cargo. The release script checks it
+against the requested tag.

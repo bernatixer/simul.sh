@@ -10,6 +10,18 @@ section renamed to `## [X.Y.Z] - YYYY-MM-DD` and uses it as the release notes.
 
 ## [Unreleased]
 
+### Changed
+- Rebuilt Simul in Rust with GPUI. Existing sessions, folder order,
+  preferences and Ghostty settings carry over from 0.12.0.
+- Simul asks before sending a paste that Ghostty flags as unsafe. Terminal
+  programs that need permission to access the clipboard get a denial.
+- Hidden terminals release their last rendered frame after a second. Their
+  processes and scrollback stay alive.
+
+### Fixed
+- Simul refuses to overwrite session data when another copy has changed
+  it or a newer version wrote a format Simul can't read.
+
 ## [0.12.0] - 2026-12-16
 
 ### Changed

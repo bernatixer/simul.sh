@@ -11,6 +11,8 @@ update it in the same change that adds, alters or removes a feature.
   handles credentials.
 - **Real terminals:** every session is a Ghostty 1.4.0 terminal. Fonts, colors
   and keys come from `~/.config/ghostty/config`.
+- Switching sessions keeps each terminal and its scrollback alive. After
+  one second out of view, a terminal releases its last rendered frame.
 - **Resume:** each session is tied to one exact conversation, never "the
   latest in this folder". Claude gets the session's id (`--session-id`, later
   `--resume`); Codex's thread is found when its first turn ends and resumed by
@@ -30,6 +32,8 @@ update it in the same change that adds, alters or removes a feature.
   Code turns that into an `[Image #N]` attachment. Ctrl+V still lets the
   agent read the clipboard itself.
 - Files copied in Finder paste as their full paths, escaped for the shell.
+- Simul asks before sending a paste that Ghostty flags as unsafe. It denies
+  clipboard requests from terminal programs when Ghostty requires approval.
 - Hovering an `[Image #N]` shows that image in a popover, for images pasted
   in Simul since it launched (⌘V or Ctrl+V). Simul learns each image's
   number by reading the screen right after the paste. Pasted images are kept
@@ -122,6 +126,9 @@ update it in the same change that adds, alters or removes a feature.
   `~/Library/Application Support/Simul/sessions.json`, with the previous
   copy kept as `sessions.json.prev`.
 - Data from the app's earlier name (AgentSessions) is moved over once.
+- Simul locks the session folder and checks for external edits before it
+  saves. When the main file is corrupt, it tries the previous copy. It
+  refuses to overwrite an unsupported format.
 
 ## Requirements
 

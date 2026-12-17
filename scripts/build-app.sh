@@ -1,138 +1,56 @@
 #!/bin/bash
-# Compiles the app and produces Build/Simul.app.
-# Uses swiftc + the CommandLineTools SDK — no xcodeproj, no Xcode.
+# Build the Rust application and stage the same resources as Simul 0.12.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-GHOSTTY_OUT="$HERE/Vendor/Ghostty/zig-out"
-BRIDGE_INCLUDE="$HERE/Terminal/GhosttyBridge/include"
-APP="$HERE/Build/Simul.app"
-SDK=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
-CONTENTS="$APP/Contents"
-
-if [ ! -f "$GHOSTTY_OUT/lib/libghostty.a" ]; then
-  echo "error: libghostty.a missing — run scripts/build-ghostty.sh first" >&2
-  exit 1
-fi
-
-# Prepare the Swift<->C bridge header + module map.
-mkdir -p "$BRIDGE_INCLUDE"
-cp "$GHOSTTY_OUT/include/ghostty.h" "$BRIDGE_INCLUDE/ghostty.h"
-cat > "$BRIDGE_INCLUDE/module.modulemap" <<'EOF'
-module Ghostty {
-    umbrella header "ghostty.h"
-    export *
-}
-EOF
-
-# App bundle skeleton.
-rm -rf "$APP"
-mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
-
-cp "$HERE/Support/Info.plist" "$CONTENTS/Info.plist"
-
-# Version: SIMUL_VERSION (set by release.sh), else the latest vX.Y.Z tag,
-# else what Info.plist says. Build number: commit count, always increasing.
-VERSION="${SIMUL_VERSION:-$(git -C "$HERE" describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null | sed 's/^v//' || true)}"
-PLIST=/usr/libexec/PlistBuddy
-[ -n "$VERSION" ] && "$PLIST" -c "Set :CFBundleShortVersionString $VERSION" "$CONTENTS/Info.plist"
-"$PLIST" -c "Set :CFBundleVersion $(git -C "$HERE" rev-list --count HEAD)" "$CONTENTS/Info.plist"
-
-# Simul's and Ghostty's licenses ship with every build (Ghostty's MIT
-# license requires it).
-cp "$HERE/LICENSE" "$CONTENTS/Resources/LICENSE"
-cp "$HERE/Vendor/Ghostty/LICENSE" "$CONTENTS/Resources/LICENSE-Ghostty"
-
-# Ghostty resources (terminfo, shell-integration, themes).
-# Layout matches zig-out: share/ghostty + share/terminfo (sibling).
-if [ -d "$GHOSTTY_OUT/share/ghostty" ]; then
-  mkdir -p "$CONTENTS/Resources/share"
-  cp -R "$GHOSTTY_OUT/share/ghostty" "$CONTENTS/Resources/share/ghostty"
-  if [ -d "$GHOSTTY_OUT/share/terminfo" ]; then
-    cp -R "$GHOSTTY_OUT/share/terminfo" "$CONTENTS/Resources/share/terminfo"
-  fi
-fi
-
-# App icon (regenerate with scripts/make-icon.sh).
-cp "$HERE/Resources/AppIcon.icns" "$CONTENTS/Resources/AppIcon.icns"
-
-# Provider icons.
-if [ -d "$HERE/Resources/icons" ]; then
-  cp -R "$HERE/Resources/icons" "$CONTENTS/Resources/icons"
-fi
-
-SOURCES=(
-  App/SimulApp.swift
-  App/AppCommands.swift
-  App/DevHooks.swift
-  App/SmokeMode.swift
-  Models/Session.swift
-  Models/AgentDefinition.swift
-  State/AppModel.swift
-  State/Notifier.swift
-  Persistence/SessionStore.swift
-  Sessions/SessionBackend.swift
-  Sessions/ExecutableResolver.swift
-  Sessions/TmuxSessionBackend.swift
-  Sessions/DirectSessionBackend.swift
-  Sessions/AgentConversations.swift
-  Sessions/UsageRefresher.swift
-  Terminal/TerminalHost.swift
-  Terminal/GhosttyTerminalHost.swift
-  Terminal/GhosttyBridge/GhosttyInput.swift
-  Terminal/GhosttyBridge/GhosttyRuntime.swift
-  Terminal/GhosttyBridge/GhosttySurfaceView.swift
-  UI/ContentView.swift
-  UI/Sidebar/SidebarView.swift
-  UI/Terminal/TerminalContainer.swift
-  UI/NewSession/NewSessionView.swift
-  UI/Components/DotMatrix.swift
-  UI/Components/SimulMenu.swift
-  UI/Components/Theme.swift
-  UI/Settings/SettingsView.swift
-  UI/MenuBar/MenuBarExtraView.swift
-  Support/Logging.swift
-  Support/Paths.swift
-  Support/ClipboardPaste.swift
-  Support/ImageTokens.swift
-  Support/TerminalLinks.swift
-  Support/ProviderIcon.swift
-  Support/LaunchEnvironment.swift
-  Support/ClickTracker.swift
-  Support/RelativeAge.swift
-  Support/UsageLimits.swift
-  Support/Preferences.swift
-)
-
 cd "$HERE"
-# The macOS 27 SDK ships @State/@Environment as SwiftUIMacros whose plugin
-# is Xcode-only; the 26.5 SDK still has classic property wrappers and works
-# with bare swiftc from Command Line Tools.
-swiftc \
-  -swift-version 6 \
-  -O \
-  -target arm64-apple-macos14.0 \
-  -sdk "$SDK" \
-  -I "$BRIDGE_INCLUDE" \
-  "${SOURCES[@]}" \
-  -Xlinker "$GHOSTTY_OUT/lib/libghostty.a" \
-  -framework AppKit \
-  -framework SwiftUI \
-  -framework UserNotifications \
-  -framework Metal \
-  -framework MetalKit \
-  -framework QuartzCore \
-  -framework CoreText \
-  -framework CoreFoundation \
-  -framework IOKit \
-  -framework AudioToolbox \
-  -framework Carbon \
-  -lobjc -lz -lc++ \
-  -o "$CONTENTS/MacOS/Simul"
+OUT="${SIMUL_OUTPUT_DIR:-$HERE/Build}"
+GHOSTTY="$HERE/Vendor/Ghostty/zig-out"
+VERSION="$(awk -F '"' '/^version = /{print $2; exit}' Cargo.toml)"
+if [ "${SIMUL_VERSION:-$VERSION}" != "$VERSION" ]; then
+    echo "Update the package version in Cargo.toml and Cargo.lock before releasing." >&2
+    exit 1
+fi
+if [ ! -f "$GHOSTTY/lib/libghostty.a" ]; then
+    echo "Run scripts/build-ghostty.sh first." >&2
+    exit 1
+fi
+cmp Vendor/Ghostty/include/ghostty.h "$GHOSTTY/include/ghostty.h"
+export MACOSX_DEPLOYMENT_TARGET=14.0
+cargo build --locked --release
+mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd -P)"
+APP="$OUT/Simul.app"
+STAGE="$(mktemp -d "$OUT/.build.XXXXXXXX")"
+trap 'rm -rf "$STAGE"' EXIT
+BUNDLE="$STAGE/Simul.app"
+CONTENTS="$BUNDLE/Contents"
+RESOURCES="$CONTENTS/Resources"
+mkdir -p "$CONTENTS/MacOS" "$RESOURCES/share"
+cp "${CARGO_TARGET_DIR:-$HERE/target}/release/simul" "$CONTENTS/MacOS/Simul"
+cp Support/Info.plist "$CONTENTS/Info.plist"
+plutil -replace CFBundleShortVersionString -string "$VERSION" "$CONTENTS/Info.plist"
+plutil -replace CFBundleVersion -string "$(git rev-list --count HEAD)" "$CONTENTS/Info.plist"
+cp LICENSE Resources/AppIcon.icns "$RESOURCES/"
+cp Vendor/Ghostty/LICENSE "$RESOURCES/LICENSE-Ghostty"
+cp Resources/LICENSE-GPUI "$RESOURCES/"
+cargo tree --frozen --prefix none --edges normal,build --format '{p} {l} {r}' |
+    sed -E '1d; s/ \(\*\)$//; s/ +$//' | LC_ALL=C sort -u > "$RESOURCES/Rust-dependencies.txt"
+cp -R Resources/icons "$RESOURCES/"
+cp -R "$GHOSTTY/share/ghostty" "$GHOSTTY/share/terminfo" "$RESOURCES/share/"
+codesign --force --sign - --timestamp=none "$BUNDLE"
+codesign --verify --strict "$BUNDLE"
+"$HERE/scripts/smoke.sh" "$BUNDLE"
 
-# Ad-hoc signing so the bundle launches locally.
-codesign --force --sign - --timestamp=none "$APP" 2>/dev/null || true
-
-echo "ok: $APP"
-
-"$HERE/scripts/smoke.sh" "$APP"
+if [ -e "$APP" ]; then
+    if [ "$(plutil -extract CFBundleIdentifier raw -o - "$APP/Contents/Info.plist")" != "sh.simul.app" ]; then
+        echo "Refusing to replace an unrelated bundle at $APP" >&2
+        exit 1
+    fi
+    mv "$APP" "$STAGE/previous.app"
+fi
+if ! mv "$BUNDLE" "$APP"; then
+    if [ -e "$STAGE/previous.app" ]; then mv "$STAGE/previous.app" "$APP"; fi
+    exit 1
+fi
+echo "Built Simul $VERSION at $APP"

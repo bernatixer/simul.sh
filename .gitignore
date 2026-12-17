@@ -6,3 +6,4 @@ Vendor/zig/
 Vendor/zig.tar.xz
 zig-out/
 .zig-cache/
+/target/
