@@ -21,7 +21,7 @@ everything it does; [CHANGELOG.md](CHANGELOG.md) what changed when.
 
 ## Building
 
-The 0.13.0 candidate uses Rust and GPUI. It links Ghostty 1.4.0 directly.
+Simul uses Rust and GPUI. It links Ghostty 1.4.0 directly.
 Install Apple's Command Line Tools and [rustup](https://rustup.rs/).
 `rust-toolchain.toml` selects Rust 1.100.1 in this checkout. Ghostty needs
 Zig 0.17.0. You can build the app without Xcode or Swift.

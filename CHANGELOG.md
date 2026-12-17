@@ -10,6 +10,8 @@ section renamed to `## [X.Y.Z] - YYYY-MM-DD` and uses it as the release notes.
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-17
+
 ### Changed
 - Rebuilt Simul in Rust with GPUI. Existing sessions, folder order,
   preferences and Ghostty settings carry over from 0.12.0.
@@ -355,7 +357,8 @@ First version, built and run locally.
   the terminal's background color.
 - Session metadata stored as versioned JSON with a backup copy.
 
-[Unreleased]: https://github.com/bernatixer/simul.sh/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/bernatixer/simul.sh/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/bernatixer/simul.sh/compare/v0.12.0...v0.13.1
 [0.12.0]: https://github.com/bernatixer/simul.sh/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/bernatixer/simul.sh/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/bernatixer/simul.sh/compare/v0.9.0...v0.10.0
