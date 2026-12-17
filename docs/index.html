@@ -96,17 +96,17 @@
 
     <section class="build" id="build" aria-labelledby="build-title">
       <h2 id="build-title">Build it</h2>
-      <p>There's no signed download yet, so you build it yourself. It takes a few minutes and only needs Apple's Command Line Tools, not Xcode. Runs on macOS 14 or later, on Apple Silicon.</p>
+      <p>Simul runs on Apple Silicon with macOS 14 or later. Install Apple's Command Line Tools and <a href="https://rustup.rs/">rustup</a> before building.</p>
 <pre class="code"><span class="c-dim">$</span> git clone --recursive https://github.com/bernatixer/simul.sh && cd simul.sh
-<span class="c-dim"># Zig 0.16.0, the exact version Ghostty needs</span>
-<span class="c-dim">$</span> curl -fsSL https://ziglang.org/download/0.16.0/zig-aarch64-macos-0.16.0.tar.xz | tar xJ -C Vendor
-<span class="c-dim">$</span> mv Vendor/zig-aarch64-macos-0.16.0 Vendor/zig
-<span class="c-dim">$</span> scripts/build-ghostty.sh && scripts/build-app.sh && scripts/install.sh</pre>
+<span class="c-dim">$</span> curl -fsSL https://ziglang.org/download/0.17.0/zig-aarch64-macos-0.17.0.tar.xz | tar xJ -C Vendor
+<span class="c-dim">$</span> mv Vendor/zig-aarch64-macos-0.17.0 Vendor/zig
+<span class="c-dim">$</span> scripts/build-ghostty.sh && scripts/build-app.sh</pre>
+      <p>The build creates <code>Build/Simul.app</code>. Save your work and quit any running copy before moving it to Applications.</p>
     </section>
   </main>
 
   <footer class="footer">
-    <p>Made by Bernat Torres in Swift and SwiftUI, terminals by <a href="https://ghostty.org">Ghostty</a>. <a href="https://github.com/bernatixer/simul.sh/blob/main/LICENSE">MIT</a>.</p>
+    <p>Made by Bernat Torres with Rust and GPUI. Terminals by <a href="https://ghostty.org">Ghostty</a>. <a href="https://github.com/bernatixer/simul.sh/blob/main/LICENSE">MIT</a>.</p>
     <p class="fine">Claude, Codex/OpenAI and OpenCode are trademarks of their respective owners. Simul is an independent project and isn't affiliated with or endorsed by them.</p>
   </footer>
 

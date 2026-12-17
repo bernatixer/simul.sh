@@ -220,8 +220,8 @@ function setupDemo() {
 }
 
 /* ---------- Orbit ----------
-   A port of UI/Components/DotMatrix.swift's .orbit source: eight boards on a
-   dotted ring around the player, with a light moving from board to board. */
+   Eight boards on a dotted ring around the player, with a light moving
+   from board to board. */
 
 function orbitCells(n) {
   const center = (n - 1) / 2;
@@ -243,7 +243,7 @@ function orbitCells(n) {
   return cells;
 }
 
-// Same stable per-dot noise as the Swift version, so the dots match the icon.
+// Match the dot colors in src/ui/graphics.rs and the app icon.
 function hash(row, col) {
   let x = (Math.imul(row, 73856093) ^ Math.imul(col, 19349663)) >>> 0;
   x = (x ^ (x >>> 13)) >>> 0;

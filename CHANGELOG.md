@@ -13,6 +13,8 @@ section renamed to `## [X.Y.Z] - YYYY-MM-DD` and uses it as the release notes.
 ### Changed
 - Rebuilt Simul in Rust with GPUI. Existing sessions, folder order,
   preferences and Ghostty settings carry over from 0.12.0.
+- Removed the old Swift app and tests. The icon and banner generator now
+  uses Clang and AppKit.
 - Simul asks before sending a paste that Ghostty flags as unsafe. Terminal
   programs that need permission to access the clipboard get a denial.
 - Hidden terminals release their last rendered frame after a second. Their

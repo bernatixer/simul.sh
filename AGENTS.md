@@ -1,10 +1,9 @@
 # Working on Simul
 
-Native macOS app (SwiftUI + AppKit, Swift 6 language mode) that runs coding
-agents in Ghostty terminals. Built with plain `swiftc` and the Command Line
-Tools: no Xcode, no xcodeproj. README.md has setup, CONTRIBUTING.md architecture;
-FEATURES.md says what the app does today; DESIGN.md why features are built
-the way they are.
+Simul runs coding agents in Ghostty terminals on macOS. Rust and GPUI draw
+the interface. Objective-C connects to AppKit and libghostty. See README.md
+for setup and CONTRIBUTING.md for the architecture. FEATURES.md covers what
+the app does today and DESIGN.md explains why.
 
 ## The user's Simul is live
 
@@ -24,7 +23,8 @@ other agents. Killing that app ends every session in it, including yours.
 ```sh
 scripts/build-app.sh   # Build/Simul.app, then scripts/smoke.sh (idle-CPU check)
 open -n --env SIMUL_DATA_DIR=$HOME/.simul-dev Build/Simul.app   # try it
-swift run SimulTests   # model, storage and launch-logic tests
+cargo test --locked    # model, storage and launch logic
+python3 -B scripts/test-app.py   # packaged app with isolated test sessions
 ```
 
 - `open -n` starts a separate copy owned by macOS; a copy started from your
@@ -32,33 +32,21 @@ swift run SimulTests   # model, storage and launch-logic tests
   launching (`pgrep -n -f Build/Simul.app`, the newest match) and stop only
   that PID later; the user may run their Simul from `Build/` too.
 - `SIMUL_DATA_DIR` keeps a test copy away from the user's real sessions.
-  Settings (UserDefaults) are still shared with the user's Simul: don't
-  change them from a test copy.
-- Notifications: `open -n -W --env SIMUL_DATA_DIR=$(mktemp -d)
-  Build/Simul.app --args --smoke --notify` posts one for a session you
-  aren't viewing and checks that viewing it removes it; the log is in
-  `/tmp/simul-smoke-status.log`. Needs Simul's notification permission and
-  an unlocked screen (no windows open while it's locked).
-- A failing smoke check means the app keeps using CPU while idle, almost
-  always a SwiftUI redraw loop. Fix it; don't raise the limit.
-- To see what keeps redrawing a view, temporarily add
-  `let _ = Self._printChanges()` to its `body`, and remove it afterwards.
+  The test copy keeps preferences in memory and disables notifications and
+  the menu bar item. Never change the user's saved settings during tests.
+- If idle CPU fails the smoke check, look for a redraw loop or repeated
+  `cx.notify()` calls. Fix the cause and keep the CPU limit in place.
 
 ## Code rules
 
-- Only write `@Observable` model properties and UserDefaults when the value
-  actually changes (`if new != old { old = new }`). Every write notifies
-  observers even when the value is the same, and unguarded writes from view
-  updates loop forever.
-- Never bind a system-managed control (`MenuBarExtra(isInserted:)`, status
-  items, window state) straight to `@AppStorage`; wrap it in a `Binding`
-  whose setter only writes real changes. This exact loop froze the app
+- Only update model state, notify GPUI or write UserDefaults when a value
+  changes. Guard callbacks from system controls such as status items and
+  windows against writing the same value back. A loop here froze the app
   before 0.2.0.
-- No disk or process work in a view `body`: cache it (see
-  `ProviderIcon`) or move it into the model.
-- Images: show small thumbnails made once, off the main thread
-  (`ClipboardPaste.thumbnail`); never keep full-size images in memory for
-  display. No animations that run forever.
+- Keep disk and process work out of `render`. Cache results as in
+  `src/assets.rs` or move the work into the model.
+- Generate small thumbnails once, off the main thread. Never keep full-size
+  images in memory for display. No animations that run forever.
 - Match the surrounding code: comment density, naming, small files.
 
 ## With every change

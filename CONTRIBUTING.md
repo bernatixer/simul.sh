@@ -6,8 +6,8 @@ live sessions and releases. Keep a test copy separate from the installed app.
 ## How it works
 
 The Rust app starts in `src/main.rs`. Cargo builds the app and compiles the
-Objective-C files in `native/` with Apple's Clang. The Swift 0.12.0 sources
-remain in the checkout for comparison. The app build skips them.
+Objective-C files in `native/` with Apple's Clang. The last Swift version
+is available at the [v0.12.0 tag](https://github.com/bernatixer/simul.sh/tree/v0.12.0).
 
 - `src/ui/` draws the GPUI views. `actions.rs` handles user input.
   `mac.rs`, `native/mac.m` and `native/settings.m` connect the window to
