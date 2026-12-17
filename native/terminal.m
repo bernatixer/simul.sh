@@ -594,7 +594,8 @@ static NSString *plainText(id value) {
     }
     [self unmarkText];
     if (_committed) {
-        [_committed addObject:text];
+        // boffin: AppKit can clear the string before interpretKeyEvents: returns.
+        [_committed addObject:[text copy]];
     } else if (text.length) {
         [self send:TermInput value:0 message:NULL];
         ghostty_surface_key(_terminal, (ghostty_input_key_s){.action = GHOSTTY_ACTION_PRESS, .text = text.UTF8String});

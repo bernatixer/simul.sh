@@ -126,11 +126,10 @@ impl Simul {
             }
             "key" => {
                 let mut words = rest.splitn(3, ' ');
-                if let (Some(Ok(code)), Some(Ok(mods)), Some(s)) = (
-                    words.next().map(str::parse),
-                    words.next().map(str::parse),
-                    words.next(),
-                ) {
+                if let (Some(Ok(code)), Some(Ok(mods))) =
+                    (words.next().map(str::parse), words.next().map(str::parse))
+                {
+                    let s = words.next().unwrap_or_default();
                     mac::test_key(code, mods, if s == "return" { "\r" } else { s });
                 }
             }
@@ -173,7 +172,7 @@ impl Simul {
                 mac::quit();
             }
             "new" | "new-folder" | "start" | "next" | "back" | "close" | "archive" | "sleep"
-            | "previous" | "rename" | "escape" | "sidebar" | "settings" | "slot" => {
+            | "previous" | "rename" | "escape" | "sidebar" | "settings" | "slot" | "directory" => {
                 self.command(op, rest.into(), w, cx)
             }
             _ => log(&format!("Unknown command: {op}")),

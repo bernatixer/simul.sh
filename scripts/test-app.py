@@ -40,16 +40,22 @@ def check_window(app):
     wait_for(lambda: app.status()["frames"] == [first], message="Hidden frame retained")
     assert keys("key 48 262144 tab")["visible"] == second
     assert second in app.status()["frames"]
-    keys("key 0 0 a\nkey 36 0 return")
-    assert "received-a" in app.cmd("screen")
+    # Send Space by key code so AppKit supplies the text from its reusable buffer.
+    keys("key 0 0 a\nkey 49 0\nkey 0 0 a\nkey 36 0 return")
+    assert "received-a a" in app.cmd("screen")
     assert "received-a" not in app.cmd("screen shell-1")
     assert app.status()["live"] == initial
 
     assert keys("key 45 1179648 n")["draft"] == "claude"
     assert keys("key 48 131072 tab")["draft"] == "shell"
+    folder = app.root / "other project"
+    folder.mkdir()
+    app.cmd(f"directory {folder}\ndirectory")
     state = keys("key 11 0 b\nkey 36 0 return")
     assert state["selected"] == "b" and len(state["live"]) == 3, state
     parent, child = state["sessions"][1:]
+    assert child["workingDirectory"] == str(folder)
+    wait_for(lambda: (folder / "pid").exists(), message="Shell did not start in the selected folder")
     assert parent["folderID"] == child["folderID"]
     keys("rename")
     assert keys("key 8 0 c\nkey 53 0 escape")["selected"] == "b"

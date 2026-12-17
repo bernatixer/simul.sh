@@ -370,14 +370,17 @@ impl Simul {
                 None
             }
             "directory" => {
-                if !value.is_empty()
-                    && let Some(d) = &mut self.draft
-                    && let Some(f) = &self.draft_field
-                {
-                    d.working_directory = value;
-                    f.placeholder(placeholder(&d.working_directory));
-                    w.focus(&f.native.focus_handle(cx), cx);
+                let (Some(draft), Some(field)) = (&mut self.draft, &self.draft_field) else {
+                    return;
+                };
+                if value.is_empty() || value == draft.working_directory {
+                    return;
                 }
+                draft.working_directory = value;
+                // boffin: Blur first so GPUI doesn't refocus the field while AppKit replaces its placeholder.
+                w.blur(cx);
+                field.placeholder(placeholder(&draft.working_directory));
+                w.focus(&field.native.focus_handle(cx), cx);
                 None
             }
             "delete-confirmed" | "archive-confirmed" => {

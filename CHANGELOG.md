@@ -21,6 +21,10 @@ section renamed to `## [X.Y.Z] - YYYY-MM-DD` and uses it as the release notes.
   processes and scrollback stay alive.
 
 ### Fixed
+- Fixed a bug where pressing Return worked but typed letters never
+  reached the terminal.
+- Simul no longer freezes when you choose a different working folder for
+  a new session.
 - Simul refuses to overwrite session data when another copy has changed
   it or a newer version wrote a format Simul can't read.
 

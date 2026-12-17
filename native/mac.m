@@ -540,6 +540,20 @@ void mac_test_key(uint16_t code, uint32_t flags, const char *text) {
     NSString *s = @(text);
     dispatch_async(dispatch_get_main_queue(), ^{
         for (int up = 0; up < 2; ++up) {
+            if (!s.length) {
+                // Let AppKit produce the text even when the test window is in the background.
+                NSResponder *responder = mainWindow.firstResponder;
+                if (![responder isKindOfClass:NSView.class]) return;
+                NSTextInputContext *input = mainWindow.isKeyWindow ? nil : [(NSView *)responder inputContext];
+                CGEventRef key = CGEventCreateKeyboardEvent(NULL, code, !up);
+                if (!key) return;
+                CGEventSetFlags(key, flags);
+                [input activate];
+                [mainWindow sendEvent:[NSEvent eventWithCGEvent:key]];
+                [input deactivate];
+                CFRelease(key);
+                continue;
+            }
             NSEvent *event = [NSEvent keyEventWithType:up ? NSEventTypeKeyUp : NSEventTypeKeyDown
                 location:NSZeroPoint modifierFlags:flags timestamp:NSProcessInfo.processInfo.systemUptime
                 windowNumber:mainWindow.windowNumber context:nil characters:s charactersIgnoringModifiers:s
