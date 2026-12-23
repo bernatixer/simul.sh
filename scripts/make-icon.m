@@ -53,18 +53,19 @@ static void icon(void) {
     orbit(192, 192, 640);
 }
 
-static void banner(CGFloat width, CGFloat height) {
+static void banner(CGFloat width, CGFloat height, BOOL social) {
     NSColor *top = [NSColor colorWithSRGBRed:.16 green:.17 blue:.21 alpha:1];
     NSColor *bottom = [NSColor colorWithSRGBRed:.08 green:.09 blue:.11 alpha:1];
     [[[NSGradient alloc] initWithStartingColor:top endingColor:bottom]
         drawInRect:NSMakeRect(0, 0, width, height) angle:-90];
-    NSArray *lines = @[@"Simul", @"One player, many boards.", @"Claude Code · Codex · OpenCode · shell"];
+    NSString *tagline = social ? @"A minimalist app for coding agents." : @"One player, many boards.";
+    NSArray *lines = @[@"Simul", tagline, @"Claude Code · Codex · OpenCode · shell"];
     NSArray *styles = @[
         @{NSFontAttributeName: [NSFont boldSystemFontOfSize:height * .22],
           NSKernAttributeName: @(-height * .006), NSForegroundColorAttributeName: NSColor.whiteColor},
-        @{NSFontAttributeName: [NSFont systemFontOfSize:height * .07 weight:NSFontWeightMedium],
+        @{NSFontAttributeName: [NSFont systemFontOfSize:height * (social ? .05 : .07) weight:NSFontWeightMedium],
           NSForegroundColorAttributeName: [NSColor colorWithWhite:1 alpha:.6]},
-        @{NSFontAttributeName: [NSFont monospacedSystemFontOfSize:height * .045 weight:NSFontWeightRegular],
+        @{NSFontAttributeName: [NSFont monospacedSystemFontOfSize:height * (social ? .038 : .045) weight:NSFontWeightRegular],
           NSForegroundColorAttributeName: [NSColor colorWithWhite:1 alpha:.38]}
     ];
     CGFloat textWidth = 0, textHeight = .09 * height;
@@ -99,7 +100,7 @@ static void render(NSString *file, int width, int height, CGFloat scale) {
     [transform scaleBy:scale];
     [transform concat];
     if (width == height) icon();
-    else banner(width, height);
+    else banner(width, height, [file isEqualToString:@"og.png"]);
     [NSGraphicsContext restoreGraphicsState];
     assert([image colorAtX:image.pixelsWide / 2 y:image.pixelsHigh / 2].alphaComponent > .99);
     NSData *png = [image representationUsingType:NSBitmapImageFileTypePNG properties:@{}];

@@ -1,7 +1,3 @@
-// Simul site: the app's orbit mark, drawn live, and a small scripted Simul
-// you can use (the demo). No dependencies. Without JS the demo shows its HTML
-// as-is.
-
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 /* ---------- Demo script ----------
@@ -14,7 +10,6 @@ const user = (t) => `<span class="t-user">❯ ${esc(t)}</span>`;
 const tool = (name, arg) => `<span class="t-ok">●</span> <b>${name}</b>(${esc(arg)})`;
 const out = (t) => `  <span class="t-dim">⎿</span>  ${t}`;
 const say = (t) => `● ${t}`;
-const churned = (t) => `<span class="t-dim">✻ ${t}</span>`;
 const codexUser = (t) => `<span class="t-user">› ${esc(t)}</span>`;
 const codex = (t) => `<span class="t-dim">•</span> ${t}`;
 const codexOut = (t) => `  <span class="t-dim">└</span> ${t}`;
@@ -25,16 +20,14 @@ const SESSIONS = [
     startedAgo: 0,
     state: 'working',
     lines: [
-      [0, user('Make the checkout tests pass again')],
       [900, tool('Read', 'tests/checkout.test.js')],
       [900, out('Read 24 lines')],
-      [2200, say('The price fixture still uses the old currency format.')],
+      [2200, say('Checkout treats 1,999 cents as €1,999.')],
       [3300, tool('Update', 'src/price.ts')],
-      [3300, out('Updated src/price.ts with <span class="t-add">3 additions</span> and <span class="t-del">1 removal</span>')],
+      [3300, out('<span class="t-add">3 additions</span>, <span class="t-del">1 removal</span>')],
       [4600, tool('Bash', 'npm test')],
       [5800, out('48 passed')],
-      [6900, say('Done. Euros now format as €19.99; two files changed.')],
-      [6900, churned('Churned for 47s')],
+      [6900, say('The total is now €19.99.')],
     ],
     events: [[6900, 'done']],
   },
@@ -48,12 +41,11 @@ const SESSIONS = [
       [1500, out('Wrote 3 lines')],
     ],
     events: [[5200, 'waiting']],
-    question: '<b>Bash command</b>\n\n  npm run migrate\n  Apply the new migration to your local database\n\nDo you want to proceed?',
+    question: '<b>Bash command</b>\n\n  npm run migrate\n\nApply this migration to your local database?',
     afterYes: [
       [300, tool('Bash', 'npm run migrate')],
       [1500, out('Applied 0042_orders_customer_idx (38 ms)')],
-      [2300, say('Done. The index is in place.')],
-      [2300, churned('Cooked for 1m 12s')],
+      [2300, say('Added the index on orders by customer.')],
     ],
   },
   {
@@ -61,14 +53,13 @@ const SESSIONS = [
     startedAgo: 95,
     state: 'working',
     lines: [
-      [0, codexUser('Review the orders API for N+1 queries')],
-      [0, codex('Explored')],
-      [0, codexOut('Read orders.ts, customers.ts')],
-      [1400, codex('Found one: <code>listOrders</code> loads each customer separately.')],
+      [0, codexUser('Fix N+1 queries in the orders API')],
+      [0, codex('Read orders.ts and customers.ts')],
+      [1400, codex('<code>listOrders</code> loads each customer separately.')],
       [2600, codex('Edited orders.ts (<span class="t-add">+9</span> <span class="t-del">-4</span>)')],
       [3500, codex('Ran npm test')],
       [3500, codexOut('31 passed')],
-      [4200, '<span class="t-dim">─ Worked for 1m 41s ─</span>'],
+      [4200, codex('<code>listOrders</code> now fetches all customers in one query.')],
     ],
     events: [[4200, 'done']],
   },
@@ -86,16 +77,46 @@ const SESSIONS = [
   },
 ];
 
+function setupPreview(demo) {
+  const token = demo.querySelector('.image-token');
+  const receipt = demo.querySelector('#receipt');
+  let pinned = false;
+
+  function show(visible) {
+    receipt.hidden = !visible;
+    token.setAttribute('aria-expanded', String(visible));
+    if (!visible) pinned = false;
+  }
+
+  token.addEventListener('pointerenter', (event) => {
+    if (event.pointerType === 'mouse') show(true);
+  });
+  token.parentElement.addEventListener('pointerleave', () => { if (!pinned) show(false); });
+  token.addEventListener('click', () => { pinned = !pinned; show(pinned); });
+  token.addEventListener('blur', () => show(false));
+  document.addEventListener('click', (event) => {
+    if (!receipt.hidden && event.target !== token) show(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !receipt.hidden) show(false);
+  });
+}
+
 function setupDemo() {
   const demo = document.querySelector('[data-demo]');
   if (!demo) return;
   const tabs = [...demo.querySelectorAll('[data-session]')];
   const terminal = demo.querySelector('[data-terminal]');
+  const checkout = terminal.querySelector('[data-checkout]');
+  const output = terminal.querySelector('[data-output]');
+  const prompt = terminal.querySelector('[data-input]');
+  setupPreview(demo);
   const instant = reducedMotion.matches;
 
   const sessions = SESSIONS.map((s) => ({ ...s, shown: [], unread: false }));
   let selected = 0;
   let t0 = null;
+  let timer;
 
   const later = (ms, fn) => setTimeout(fn, instant ? 0 : ms);
 
@@ -110,6 +131,20 @@ function setupDemo() {
     if (i !== selected && (state === 'done' || state === 'waiting')) s.unread = true;
     renderTabs();
     if (i === selected) renderTerminal();
+    updateTimer();
+  }
+
+  function updateTimer() {
+    if (instant) return;
+    if (!sessions.some(s => s.state === 'working')) {
+      clearInterval(timer);
+      timer = null;
+    } else if (!timer) {
+      timer = setInterval(() => {
+        renderTabs();
+        if (sessions[selected].state === 'working') renderTerminal();
+      }, 1000);
+    }
   }
 
   function elapsed(s) {
@@ -118,6 +153,7 @@ function setupDemo() {
   }
 
   function renderTabs() {
+    terminal.setAttribute('aria-labelledby', tabs[selected].id);
     tabs.forEach((tab, i) => {
       const s = sessions[i];
       tab.setAttribute('aria-selected', String(i === selected));
@@ -134,14 +170,15 @@ function setupDemo() {
 
   function renderTerminal() {
     const s = sessions[selected];
+    checkout.hidden = selected !== 0;
     let html = s.shown.map((l) => `<p class="t-line">${l}</p>`).join('');
     if (s.state === 'waiting') {
       html += `<div class="t-line t-ask">${s.question}
-<button type="button" class="answer" data-answer="yes">❯ 1. Yes</button><button type="button" class="answer" data-answer="no">  2. No</button></div>`;
+<button type="button" class="answer" data-answer="yes">❯ Yes (y)</button><button type="button" class="answer" data-answer="no">  No (n)</button></div>`;
     } else if (s.state === 'working' && s.agent === 'claude') {
-      html += `<p class="t-line t-claude">✻ Wibbling… <span class="t-dim">(${elapsed(s)} · esc to interrupt)</span></p>`;
+      html += `<p class="t-line t-claude">✻ Working… <span class="t-dim">(${elapsed(s)})</span></p>`;
     } else if (s.state === 'working') {
-      html += `<p class="t-line"><span class="t-dim">• Working (${elapsed(s)} · esc to interrupt)</span></p>`;
+      html += `<p class="t-line"><span class="t-dim">• Working (${elapsed(s)})</span></p>`;
     }
     let input = '';
     if (s.agent === 'claude') {
@@ -149,9 +186,9 @@ function setupDemo() {
     } else if (s.agent === 'codex') {
       input = '<p class="t-line t-input">› <span class="cursor"></span></p><p class="t-line t-hint">⏎ send   ⌃J newline</p>';
     }
-    terminal.innerHTML = `<div class="t-scroll">${html}</div>${input}`;
-    const scroll = terminal.firstElementChild;
-    scroll.scrollTop = scroll.scrollHeight;
+    output.innerHTML = html;
+    prompt.innerHTML = input;
+    output.scrollTop = output.scrollHeight;
   }
 
   function select(i) {
@@ -165,8 +202,9 @@ function setupDemo() {
     const i = selected;
     const s = sessions[i];
     if (s.state !== 'waiting') return;
+    if (terminal.contains(document.activeElement)) tabs[i].focus({ preventScroll: true });
     if (!yes) {
-      s.shown.push(out('<span class="t-dim">No, leaving the database as it is.</span>'));
+      s.shown.push(out('<span class="t-dim">Skipped the migration.</span>'));
       setState(i, 'idle');
       return;
     }
@@ -183,16 +221,14 @@ function setupDemo() {
     });
     renderTabs();
     renderTerminal();
-    // Elapsed timers, on the cards and the spinner line.
-    if (!instant) {
-      setInterval(() => {
-        renderTabs();
-        if (sessions[selected].state === 'working') renderTerminal();
-      }, 1000);
-    }
+    updateTimer();
   }
 
-  tabs.forEach((tab, i) => tab.addEventListener('click', () => select(i)));
+  tabs.forEach((tab, i) => {
+    tab.id = `session-${i}`;
+    tab.setAttribute('aria-controls', terminal.id);
+    tab.addEventListener('click', () => select(i));
+  });
   demo.addEventListener('click', (event) => {
     const button = event.target.closest('[data-answer]');
     if (button) answer(button.dataset.answer === 'yes');
@@ -281,27 +317,27 @@ function setupOrbit() {
     }
   }
 
-  let visible = false;
-  let last = 0;
+  // The app makes one sweep when the new-session page opens.
+  const duration = 2 * Math.PI / 1.6;
+  let start;
+  let time = 0;
   function frame(now) {
-    if (!visible) return;
-    if (now - last > 1000 / 24) { last = now; draw(now / 1000); }
-    requestAnimationFrame(frame);
+    start ??= now;
+    const next = Math.min(duration, (now - start) / 1000);
+    if (next - time >= 1 / 24 || next === duration) {
+      time = next;
+      draw(time);
+    }
+    if (time < duration && !reducedMotion.matches) requestAnimationFrame(frame);
   }
 
   function resize() {
     const px = Math.round(canvas.clientWidth * devicePixelRatio);
     if (canvas.width !== px) { canvas.width = canvas.height = px; }
-    draw(reducedMotion.matches ? -0.5 : performance.now() / 1000);
+    draw(time);
   }
   new ResizeObserver(resize).observe(canvas);
-  if (reducedMotion.matches) return;
-  // Only animate while on screen.
-  new IntersectionObserver(([entry]) => {
-    const was = visible;
-    visible = entry.isIntersecting;
-    if (visible && !was) requestAnimationFrame(frame);
-  }).observe(canvas);
+  if (!reducedMotion.matches) requestAnimationFrame(frame);
 }
 
 /* ---------- Tour ----------
@@ -309,10 +345,25 @@ function setupOrbit() {
    the app (data-area) stay sharp, the rest blurs, and the terminal shows what
    the step is about. Only beside the app; on narrow screens it sits above. */
 
+function tourSidebar() {
+  const sidebar = document.querySelector('[data-demo] .sidebar').cloneNode(true);
+  const [checkout, orders, review, shell] = sidebar.querySelectorAll('.session');
+  shell.remove();
+  sidebar.querySelector('.cards').inert = true;
+  sidebar.querySelectorAll('.slot').forEach(slot => { slot.dataset.key = slot.textContent; });
+  checkout.classList.remove('is-selected');
+  checkout.classList.add('is-unread');
+  review.classList.add('is-unread');
+  orders.querySelector('.tile').classList.add('is-working');
+  orders.querySelector('[data-status]').textContent = '1m';
+  return sidebar;
+}
+
 function setupTour() {
   const root = document.querySelector('[data-tour-steps]');
-  if (!root) return;
+  if (!root || !('IntersectionObserver' in window)) return;
   const tour = root.querySelector('[data-tour]');
+  tour.querySelector('.mini').prepend(tourSidebar());
   const steps = [...root.querySelectorAll('[data-step]')];
   const areas = [...tour.querySelectorAll('[data-area]')];
   const panes = [...tour.querySelectorAll('[data-tp]')];
@@ -343,6 +394,27 @@ function setupTour() {
   show(current);
 }
 
-setupOrbit();
-setupDemo();
+function setupCopy() {
+  const button = document.querySelector('[data-copy]');
+  const code = document.querySelector('.commands code');
+  if (!navigator.clipboard) return;
+  const label = button.textContent;
+  let reset;
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    clearTimeout(reset);
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = 'Copied';
+    } catch {
+      window.getSelection().selectAllChildren(code);
+      button.textContent = 'Selected';
+    }
+    reset = setTimeout(() => { button.textContent = label; }, 2500);
+  });
+}
+
 setupTour();
+setupDemo();
+setupOrbit();
+setupCopy();

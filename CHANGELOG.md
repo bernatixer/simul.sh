@@ -10,6 +10,12 @@ section renamed to `## [X.Y.Z] - YYYY-MM-DD` and uses it as the release notes.
 
 ## [Unreleased]
 
+### Added
+- Build Simul from source with one command on simul.sh.
+
+### Changed
+- The demo on simul.sh now shows launch folders and screenshot previews.
+
 ## [0.14.0] - 2026-12-23
 
 ### Added
