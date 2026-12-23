@@ -87,11 +87,16 @@ fn abbreviate(path: &str, home: &str) -> String {
 
 impl Simul {
     pub(crate) fn toolbar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let button = |symbol: &'static str, help: &'static str, action: Action| {
+        let button = |symbol: &'static str, help: &str, action: Action| {
+            let tint = if matches!(action, Action::Updates) {
+                self.accent
+            } else {
+                SECONDARY
+            };
             div()
                 .id(symbol)
                 .role(Role::Button)
-                .aria_label(help)
+                .aria_label(help.to_owned())
                 .flex()
                 .items_center()
                 .justify_center()
@@ -100,7 +105,7 @@ impl Simul {
                 .rounded(px(6.))
                 .hover(|style| style.bg(rgb(WHITE).alpha(0.08)))
                 .tooltip(tip(help))
-                .child(self.symbol(symbol, 13., SECONDARY))
+                .child(self.symbol(symbol, 13., tint))
                 .on_click(cx.listener(move |s, _, w, cx| s.action(action.clone(), w, cx)))
         };
 
@@ -126,6 +131,15 @@ impl Simul {
                 Action::ToggleSidebar,
             ))
             .child(button("gearshape", "Settings  ⌘,", Action::Settings))
+            .when(!self.prefs.sidebar_visible, |bar| {
+                bar.when_some(self.available_update.as_ref(), |bar, version| {
+                    bar.child(button(
+                        "arrow.up.circle.fill",
+                        &format!("Simul {version} is available"),
+                        Action::Updates,
+                    ))
+                })
+            })
             .child(
                 div()
                     .flex_1()

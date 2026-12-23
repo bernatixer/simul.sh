@@ -44,7 +44,8 @@ open -n --env SIMUL_DATA_DIR="$HOME/.simul-rust-preview" "$PWD/Build/Simul.app"
 ```
 
 The preview keeps sessions in that folder and settings in memory. It disables
-macOS notifications and the menu bar item. Agents still use your CLI logins.
+automatic update checks, macOS notifications and the menu bar item.
+Agents still use your CLI logins.
 Installing over the running app ends its sessions.
 
 ## License

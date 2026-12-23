@@ -38,6 +38,7 @@ unsafe extern "C" {
     fn mac_inset() -> f32;
     fn mac_quit();
     fn showSettings();
+    fn showUpdates();
     fn mac_test_frame();
     fn mac_test_key(code: u16, flags: u32, text: *const c_char);
 }
@@ -131,6 +132,9 @@ pub fn quit() {
 }
 pub fn settings() {
     unsafe { showSettings() }
+}
+pub fn updates() {
+    unsafe { showUpdates() }
 }
 pub fn choose(path: &str) {
     unsafe { mac_choose(string(path).as_ptr()) }

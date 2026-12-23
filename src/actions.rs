@@ -21,6 +21,7 @@ pub enum Action {
     ToggleSleeping,
     ToggleLimits,
     Settings,
+    Updates,
     New(bool),
     Select(String),
     Rename(String),
@@ -204,6 +205,7 @@ impl Simul {
                 mac::set_bool("sidebar.limitsCollapsed", self.prefs.limits_collapsed);
             }
             Settings => mac::settings(),
+            Updates => mac::updates(),
             New(folder) => {
                 self.ui.close_all();
                 self.new_draft(folder, w, cx);
@@ -315,6 +317,14 @@ impl Simul {
             "new-folder" => Some(New(true)),
             "sidebar" => Some(ToggleSidebar),
             "settings" => Some(Settings),
+            "update-available" => {
+                let version = (!value.is_empty()).then_some(value);
+                if self.available_update != version {
+                    self.available_update = version;
+                    cx.notify();
+                }
+                return;
+            }
             "settings-changed" => {
                 let old = self.prefs.show_limits;
                 self.prefs = Preferences::load();

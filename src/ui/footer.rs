@@ -1,6 +1,45 @@
 use super::*;
-use gpui::{Div, Pixels, ScrollStrategy, uniform_list};
+use gpui::{Div, Pixels, ScrollStrategy, Stateful, uniform_list};
 use simul::model::{Session, now};
+
+const BUTTON_HEIGHT: f32 = 30.;
+const BUTTON_GAP: f32 = 6.;
+
+fn footer_button(
+    id: &'static str,
+    icon: AnyElement,
+    label: &'static str,
+    value: String,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .role(Role::Button)
+        .flex()
+        .flex_none()
+        .items_center()
+        .mx(px(8.))
+        .mt(px(BUTTON_GAP))
+        .px(px(10.))
+        .gap(px(8.))
+        .h(px(BUTTON_HEIGHT))
+        .rounded(px(8.))
+        .text_size(px(12.))
+        .child(icon)
+        .child(div().flex_1().child(label))
+        .child(
+            div()
+                .max_w(px(86.))
+                .truncate()
+                .px(px(6.))
+                .py(px(1.))
+                .bg(rgb(WHITE).alpha(0.08))
+                .rounded_full()
+                .text_size(px(10.5))
+                .line_height(px(14.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(value),
+        )
+}
 
 pub(super) fn age(interval: f64) -> String {
     let minutes = (interval / 60.) as u64;
@@ -115,44 +154,40 @@ impl Simul {
                 .is_some_and(|s| s.is_archived);
         let tint = if selected { 0xe6e6e8 } else { SECONDARY };
         let open = self.ui.archive;
-        div()
-            .id("archive")
-            .role(Role::Button)
-            .aria_label("Archive")
-            .aria_expanded(open)
-            .flex()
-            .flex_none()
-            .items_center()
-            .mx(px(8.))
-            .mt(px(6.))
-            .px(px(10.))
-            .gap(px(8.))
-            .h(px(30.))
-            .rounded(px(8.))
-            .text_size(px(12.))
-            .text_color(rgb(tint))
-            .when(open || selected, |el| el.bg(rgb(WHITE).alpha(0.1)))
-            .when(!open && !selected, |el| {
-                el.hover(|style| style.bg(rgb(WHITE).alpha(0.06)))
-            })
-            .child(self.symbol("archivebox", 11., tint))
-            .child(div().flex_1().child("Archive"))
-            .child(
-                div()
-                    .px(px(6.))
-                    .py(px(1.))
-                    .bg(rgb(WHITE).alpha(0.08))
-                    .rounded_full()
-                    .text_size(px(10.5))
-                    .line_height(px(14.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(count.to_string()),
-            )
-            .on_click(cx.listener(|s, _, _, cx| {
-                s.ui.show_archive();
-                cx.notify();
-            }))
-            .into_any_element()
+        footer_button(
+            "archive",
+            self.symbol("archivebox", 11., tint),
+            "Archive",
+            count.to_string(),
+        )
+        .aria_label("Archive")
+        .aria_expanded(open)
+        .text_color(rgb(tint))
+        .when(open || selected, |el| el.bg(rgb(WHITE).alpha(0.1)))
+        .when(!open && !selected, |el| {
+            el.hover(|style| style.bg(rgb(WHITE).alpha(0.06)))
+        })
+        .on_click(cx.listener(|s, _, _, cx| {
+            s.ui.show_archive();
+            cx.notify();
+        }))
+        .into_any_element()
+    }
+
+    pub(super) fn update_button(&self, version: &str, cx: &mut Context<Self>) -> AnyElement {
+        let accent = rgb(self.accent);
+        footer_button(
+            "update",
+            self.symbol("arrow.up.circle.fill", 12., self.accent),
+            "Update available",
+            version.to_owned(),
+        )
+        .aria_label(format!("Simul {version} is available"))
+        .tooltip(tip("View update details"))
+        .bg(accent.alpha(0.1))
+        .hover(move |style| style.bg(accent.alpha(0.18)))
+        .on_click(cx.listener(|s, _, w, cx| s.action(Action::Updates, w, cx)))
+        .into_any_element()
     }
 
     pub(super) fn archive_panel(
@@ -164,6 +199,11 @@ impl Simul {
         let size = window.viewport_size();
         let width = px(320.).min(size.width - px(16.));
         let height = px(420.).min(size.height - px(64.));
+        let update_height = if self.available_update.is_some() {
+            BUTTON_HEIGHT + BUTTON_GAP
+        } else {
+            0.
+        };
         let count = match sessions.len() {
             1 => "1 session".to_owned(),
             n => format!("{n} sessions"),
@@ -173,7 +213,7 @@ impl Simul {
             .occlude()
             .absolute()
             .left(px(254.).min(size.width - width - px(8.)))
-            .bottom(px(10.))
+            .bottom(px(10. + update_height))
             .flex()
             .flex_col()
             .w(width)

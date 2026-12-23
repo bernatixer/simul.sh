@@ -5,6 +5,10 @@ static inline void sendCommand(NSString *command, NSString *value) {
     simul_command(command.UTF8String, value.UTF8String);
 }
 void showSettings(void);
+void showUpdates(void);
+void startUpdateChecks(BOOL isolated);
+void checkForUpdates(void);
+void addUpdateControls(NSView *view);
 void requestNotifications(void);
 void chooseDirectory(NSWindow *parent, NSString *path, void (^callback)(NSString *));
 id preference(NSString *key);

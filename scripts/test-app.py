@@ -9,6 +9,16 @@ import tempfile
 from benchmark import TestCopy, wait_for
 
 
+def check_updates(tmp):
+    executable = str(Path(tmp) / "updates-test")
+    root = Path(__file__).resolve().parent.parent
+    subprocess.run(["/usr/bin/clang", "-fobjc-arc", "-Wall", "-Wextra", "-Werror",
+                    "-O2", "-mmacosx-version-min=14.0", "-framework", "AppKit",
+                    "native/updates_test.m", "-o", executable], cwd=root, check=True)
+    subprocess.run([executable], check=True)
+    print("Passed update checks with local release data")
+
+
 def check_clipboard(tmp):
     executable = str(Path(tmp) / "clipboard-test")
     root = Path(__file__).resolve().parent.parent
@@ -89,6 +99,23 @@ def check_window(app):
     return first, second
 
 
+def check_claude_reminder(app, folder, session_id):
+    app.cmd("type work\npress return\ntype reply\npress return\nselect shell-1")
+    wait_for(lambda: session_id in app.status()["waiting"], message="Missing completion alert")
+    app.cmd("select claude\nselect shell-1")
+    assert session_id not in app.status()["waiting"]
+
+    # Claude sends this reminder without any new input from the user.
+    (folder / "remind").touch()
+    wait_for(lambda: "reminder sent" in app.cmd("screen claude"), message="Missing idle reminder")
+    app.cmd("wait 0.2")
+    assert session_id not in app.status()["waiting"], "A read reply became unread again"
+
+    app.cmd("select claude\ntype work\npress return\ntype finish\npress return\nselect shell-1")
+    wait_for(lambda: session_id in app.status()["waiting"], message="Missing next completion alert")
+    app.cmd("select claude")
+
+
 def check_agents(app):
     for name in app.agents:
         folder = app.root / name
@@ -100,6 +127,7 @@ def check_agents(app):
         assert session["agentID"] == name
         if name == "claude":
             assert args == ["--session-id", session["id"].lower()]
+            check_claude_reminder(app, folder, session["id"])
         elif name == "codex":
             assert 'tui.terminal_title=["run-state"]' in args
         assert not any("dangerously" in arg for arg in args)
@@ -109,6 +137,7 @@ def check_agents(app):
 
 def run(bundle):
     with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+        check_updates(tmp)
         check_clipboard(tmp)
         with TestCopy(bundle, tmp, ("claude", "codex", "opencode")) as app:
             first, second = check_window(app)

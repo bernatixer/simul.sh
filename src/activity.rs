@@ -59,7 +59,7 @@ impl Simul {
                 continue;
             };
             let codex = session.agent_id == "codex";
-            let metered = codex || session.agent_id == "claude";
+            let claude = session.agent_id == "claude";
             changed |= self.starting.remove(&id);
             for event in events {
                 match event {
@@ -72,6 +72,7 @@ impl Simul {
                         break;
                     }
                     Event::Input => {
+                        self.activity.finished.remove(&id);
                         if let Some(turn @ Turn::Waiting(_)) = self.activity.turns.get_mut(&id) {
                             let start = turn.start();
                             *turn = Turn::Running(start);
@@ -80,13 +81,20 @@ impl Simul {
                         }
                     }
                     Event::Attention(message) => {
+                        // Claude sends an idle reminder a minute after the reply.
+                        if claude
+                            && message.as_deref() == Some("Claude is waiting for your input")
+                            && self.activity.finished.contains(&id)
+                        {
+                            continue;
+                        }
                         if let Some(turn @ Turn::Running(_)) = self.activity.turns.get_mut(&id) {
                             *turn = Turn::Waiting(turn.start());
                             self.working.remove(&id);
                             changed = true;
                         }
                         changed |= self.flag_attention(&id, message, false, cx);
-                        if metered {
+                        if codex || claude {
                             self.refresh_usage(cx);
                         }
                     }
@@ -150,7 +158,6 @@ impl Simul {
     }
 
     pub(crate) fn clear_attention(&mut self, id: &str) {
-        self.activity.finished.remove(id);
         self.activity.notifications.remove(id);
         if self.attention.remove(id) {
             mac::notify(id, "", None);
@@ -164,18 +171,22 @@ impl Simul {
         finished: bool,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.visible.as_deref() == Some(id) && mac::active() {
+        if self.attention.contains(id) {
             return false;
         }
         let Some(s) = self.model.get(id) else {
             return false;
         };
-        if !self.attention.insert(id.into()) {
-            return false;
-        }
+        // Viewing a reply clears its badge, but the turn stays finished.
         if finished {
             self.activity.finished.insert(id.into());
+        } else {
+            self.activity.finished.remove(id);
         }
+        if self.visible.as_deref() == Some(id) && mac::active() {
+            return false;
+        }
+        self.attention.insert(id.into());
         if self.isolated || !self.prefs.notifications {
             return true;
         }

@@ -4,6 +4,7 @@
 @property NSWindow *window;
 @property NSPopUpButton *directories;
 @property NSButton *changeDirectory;
+@property NSTabViewItem *updates;
 @end
 
 static NSTextField *label(NSString *text, NSRect frame, BOOL heading) {
@@ -175,6 +176,11 @@ static void hint(NSView *view, NSString *text, CGFloat y) {
     open.frame = NSMakeRect(340,304,150,28);
     [terminal addSubview:open];
     hint(terminal,@"Ghostty’s config sets the terminal font, colors and key bindings. Restart Simul after editing it.",244);
+    NSView *updates = page(tabs,@"Updates",@"arrow.up.circle");
+    self.updates = tabs.tabViewItems.lastObject;
+    addUpdateControls(updates);
+    hint(updates,@"Simul checks GitHub once a day. New versions appear at the bottom of the sidebar.",130);
+    hint(updates,@"Quit Simul before installing an update. Quitting stops all running sessions.",76);
     window.contentViewController = tabs;
     [window setContentSize:NSMakeSize(520,380)];
     [window center];
@@ -182,8 +188,15 @@ static void hint(NSView *view, NSString *text, CGFloat y) {
 }
 @end
 
+static SimulSettings *settings;
+
 void showSettings(void) {
-    static SimulSettings *settings;
     if (!settings) settings = SimulSettings.new;
     [settings show];
+}
+
+void showUpdates(void) {
+    showSettings();
+    NSTabViewController *tabs = (NSTabViewController *)settings.window.contentViewController;
+    [tabs.tabView selectTabViewItem:settings.updates];
 }

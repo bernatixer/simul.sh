@@ -37,6 +37,11 @@ while IFS= read -r line; do
         work) printf '\033]9;4;1;43\007' ;;
         wait) printf '\033]777;notify;Fixture;Waiting\007' ;;
         finish) printf '\033]9;4;0\007' ;;
+        reply)
+            printf '\033]9;4;0\007'
+            while [ ! -f remind ]; do sleep 0.1; done
+            printf '\033]777;notify;Claude Code;Claude is waiting for your input\007reminder sent\n'
+            ;;
         exit) exit 0 ;;
     esac
 done

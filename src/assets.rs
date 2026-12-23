@@ -53,6 +53,7 @@ impl Assets {
         for name in [
             "sidebar.left",
             "gearshape",
+            "arrow.up.circle.fill",
             "plus",
             "folder",
             "chevron.right",
@@ -70,6 +71,7 @@ impl Assets {
             "exclamationmark.triangle",
         ] {
             let tint = match name {
+                "arrow.up.circle.fill" => accent,
                 "trash" => 0xff453a,
                 "archivebox" | "exclamationmark.triangle" => 0xff9f0a,
                 "checkmark" => 0xffffff,

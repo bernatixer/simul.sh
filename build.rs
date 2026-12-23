@@ -12,7 +12,7 @@ fn main() {
     );
     println!("cargo::rerun-if-changed={}", archive.display());
     println!("cargo::rerun-if-changed=native");
-    for name in ["mac", "settings", "clipboard", "terminal"] {
+    for name in ["mac", "settings", "updates", "clipboard", "terminal"] {
         let object = output.join(format!("{name}.o"));
         let status = Command::new("/usr/bin/clang")
             .args([

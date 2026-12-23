@@ -12,6 +12,10 @@ is available at the [v0.12.0 tag](https://github.com/bernatixer/simul.sh/tree/v0
 - `src/ui/` draws the GPUI views. `actions.rs` handles user input.
   `mac.rs`, `native/mac.m` and `native/settings.m` connect the window to
   AppKit controls, menus, preferences and notifications.
+- `native/updates.m` checks the public GitHub release list. The
+  [latest release endpoint](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
+  skips prereleases, which would hide every 0.x build from `scripts/release.sh`.
+  Checks use the bundle version and accept published `vX.Y.Z` tags.
 - `model.rs` owns the session list and its order. `store.rs` reads and
   writes the same versioned JSON as 0.12.0. It holds a lock on the data
   folder and checks the previous contents before replacing the file.

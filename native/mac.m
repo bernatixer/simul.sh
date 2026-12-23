@@ -191,6 +191,7 @@ static SimulCommands *commands;
 - (void)performMenu:(NSMenuItem *)item {
     NSString *action = item.representedObject[0];
     if ([action isEqual:@"quit"]) { [NSApp terminate:nil]; return; }
+    if ([action isEqual:@"updates"]) { showUpdates(); checkForUpdates(); return; }
     if ([action isEqual:@"close"] && NSApp.keyWindow && NSApp.keyWindow != mainWindow) {
         [NSApp.keyWindow performClose:nil];
         return;
@@ -266,6 +267,7 @@ static void installMenu(void) {
     NSMenu *bar = NSMenu.new;
     NSMenu *app = submenu(bar, @"Simul");
     [app addItemWithTitle:@"About Simul" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+    add(app, @"Check for Updates…", @"", @"updates", nil);
     [app addItem:NSMenuItem.separatorItem];
     add(app, @"Settings…", @",", @"settings", nil);
     [app addItem:NSMenuItem.separatorItem];
@@ -439,6 +441,7 @@ bool mac_setup(void *viewPtr, bool dev, bool notifications) {
         ((CAMetalLayer *)view.layer).maximumDrawableCount = 2;
     commands = SimulCommands.new;
     installMenu();
+    startUpdateChecks(testPreferences != nil);
     if (!testPreferences) {
         UNUserNotificationCenter.currentNotificationCenter.delegate = commands;
         if (notifications) requestNotifications();

@@ -92,9 +92,11 @@ update it in the same change that adds, alters or removes a feature.
 - **Notifications:** a session that needs you posts a macOS notification,
   unless Simul is in front showing that session. For Claude: the start
   of its last reply, read from Claude's own transcript (or its message, such as a permission request).
-  Other agents: "Finished, waiting for you" or "Needs your attention". One
-  per session until you look at it; clicking it opens the session; viewing
-  the session removes it. Can be turned off in Settings.
+  Other agents: "Finished, waiting for you" or "Needs your attention".
+  Simul sends one notification per session until you view it. Clicking
+  the notification opens the session and clears the notification and badge.
+  Claude's idle reminder won't bring them back for the same reply.
+  You can turn notifications off in Settings.
 - **Menu bar:** Simul's mark with the number of sessions waiting. Its menu
   lists waiting and working sessions (with when each started working),
   starts a new session or opens Simul. Can be hidden in Settings.
@@ -119,6 +121,18 @@ update it in the same change that adds, alters or removes a feature.
   sidebar is open.
 - The window uses the terminal background, with a slightly lighter sidebar.
 - Full screen keeps everything below the notch on notched displays.
+
+## Updates
+
+- Simul checks GitHub once a day while it’s running. **Update available**
+  appears below Archive with the new version number. Click it to see the
+  details and a link to the release on GitHub. If you hide the sidebar,
+  look for the arrow next to Settings.
+- Choose **Simul → Check for Updates…** to check now. You can turn off
+  automatic checks in **Settings → Updates**. Test copies with a separate
+  data folder only check when you ask.
+- Simul never downloads or installs a new version on its own. Finish your
+  work before replacing the app, since quitting stops running sessions.
 
 ## Data
 

@@ -75,6 +75,9 @@ impl Simul {
             .when(archived > 0, |view| {
                 view.child(self.archive_button(archived, cx))
             })
+            .when_some(self.available_update.as_deref(), |view, version| {
+                view.child(self.update_button(version, cx))
+            })
             .into_any_element()
     }
 

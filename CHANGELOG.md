@@ -10,6 +10,16 @@ section renamed to `## [X.Y.Z] - YYYY-MM-DD` and uses it as the release notes.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-23
+
+### Added
+- Simul checks GitHub for updates daily and shows new versions below Archive
+  in the sidebar. You can also choose Simul → Check for Updates…
+
+### Fixed
+- Claude Code's idle reminder no longer brings back the notification and
+  unread badge for a reply you've already seen.
+
 ## [0.13.1] - 2026-12-17
 
 ### Changed
@@ -357,7 +367,8 @@ First version, built and run locally.
   the terminal's background color.
 - Session metadata stored as versioned JSON with a backup copy.
 
-[Unreleased]: https://github.com/bernatixer/simul.sh/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/bernatixer/simul.sh/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/bernatixer/simul.sh/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/bernatixer/simul.sh/compare/v0.12.0...v0.13.1
 [0.12.0]: https://github.com/bernatixer/simul.sh/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/bernatixer/simul.sh/compare/v0.10.0...v0.11.0
