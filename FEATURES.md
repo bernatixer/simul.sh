@@ -51,8 +51,10 @@ update it in the same change that adds, alters or removes a feature.
 
 ## Sidebar
 
-- One roomy card per session: agent logo, title and launch folder (can be hidden).
-  The folder is where the session started; agents may work in other checkouts.
+- Each session has a separate card with its agent logo, title and launch folder.
+  A lighter gray card marks the selected session. You can hide the path in
+  Settings. It shows where the session started, even if the agent changes
+  checkouts.
 - If you leave the title blank, Simul uses the name of the launch folder.
   You can rename the session at any time.
 - Hover a session for its full launch folder. Right-click to copy the folder
@@ -64,7 +66,8 @@ update it in the same change that adds, alters or removes a feature.
   Rename Folder); click its header to collapse it immediately (not remembered
   across launches). A folder shows only while two or more of its sessions are
   awake; drag cards inside it to reorder them, and drag its header to move
-  the folder as one.
+  the folder as one. A collapsed folder shows how many sessions need an
+  answer and the total counts of subagents and background shells.
   Dropping a card on the middle of another card or folder groups them;
   dragging a card out of its folder takes it out.
 - Sleep (right-click or Session menu) stops a session and lists it under
@@ -82,11 +85,24 @@ update it in the same change that adds, alters or removes a feature.
 
 ## Knowing what needs you
 
-- **Working:** a light orbits the agent tile, with the time since the turn
+- **Working:** a light orbits the agent logo, with the time since the turn
   started (a still outline with Reduce Motion). An agent that stops
   mid-turn to ask something counts as waiting, not working, until you
   answer.
-- **Waiting:** an attention badge marks a session you aren't viewing that
+- **Questions and approvals** appear in amber on the session card. Opening
+  the session keeps the question visible. Answer in the terminal as usual.
+  Hover over a shortened question to read it in full.
+- **Background work** stays visible when the main agent goes idle. The robot
+  counts active subagents and the terminal counts background shells. Hover
+  for names or descriptions when available. In Codex, use `/ps` to see
+  the commands running in background terminals.
+- Simul reads new events from the current Claude Code or Codex conversation
+  and checks terminal notifications and Codex's background terminal count.
+  It skips transcript details if it can't identify the conversation. These
+  details stay in memory and disappear when you stop or sleep a session.
+  Cards can also show a question or a failed test, build or deployment
+  from the end of a reply.
+- **Unread replies:** a blue dot marks a session you aren't viewing that
   finished a turn, sent a notification, rang the bell or finished a shell
   command. Viewing the session clears it.
 - **Notifications:** a session that needs you posts a macOS notification,

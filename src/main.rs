@@ -248,7 +248,13 @@ impl Simul {
         let mut waiting = vec![];
         let mut working = vec![];
         for s in self.model.active() {
-            if self.attention.contains(&s.id) {
+            if self.attention.contains(&s.id)
+                || self
+                    .activity
+                    .cards
+                    .get(&s.id)
+                    .is_some_and(activity::Card::waiting)
+            {
                 waiting.push((&s.id, &s.title));
             } else if let Some(start) = self.working.get(&s.id) {
                 working.push((

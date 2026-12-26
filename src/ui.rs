@@ -5,6 +5,7 @@ mod limits;
 mod menu;
 mod setup;
 mod sidebar;
+mod status;
 
 use crate::{Action, Simul};
 use gpui::{

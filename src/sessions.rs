@@ -108,7 +108,13 @@ impl Simul {
                         if !current {
                             terminal.show(false);
                         }
+                        let thread = session.agent_session_id.clone();
                         s.terminals.insert(id.clone(), terminal);
+                        if let Some(thread) = thread
+                            && matches!(session.agent_id.as_str(), "claude" | "codex")
+                        {
+                            s.follow(&id, &thread, cx);
+                        }
                         if is_agent {
                             s.cover_start(&id, cx);
                         }

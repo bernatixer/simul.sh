@@ -1,5 +1,7 @@
 use super::*;
 use terminal::Event;
+mod cards;
+pub(crate) use cards::Card;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Turn {
@@ -30,6 +32,8 @@ impl Turn {
 
 #[derive(Default)]
 pub(crate) struct Activity {
+    pub cards: HashMap<String, Card>,
+    watchers: HashMap<String, gpui::Task<()>>,
     turns: HashMap<String, Turn>,
     finished: HashSet<String>,
     notifications: HashMap<String, uuid::Uuid>,
@@ -37,6 +41,8 @@ pub(crate) struct Activity {
 
 impl Activity {
     pub fn forget(&mut self, id: &str) {
+        self.watchers.remove(id);
+        self.cards.remove(id);
         self.turns.remove(id);
         self.finished.remove(id);
         self.notifications.remove(id);
@@ -60,6 +66,16 @@ impl Simul {
             };
             let codex = session.agent_id == "codex";
             let claude = session.agent_id == "claude";
+            let agent = session.agent_id != "shell";
+            if claude
+                && !self.activity.watchers.contains_key(&id)
+                && let Some(thread) = session.agent_session_id.clone()
+                && events
+                    .iter()
+                    .any(|e| matches!(e, Event::Submit | Event::Progress(true, _)))
+            {
+                self.follow(&id, &thread, cx);
+            }
             changed |= self.starting.remove(&id);
             for event in events {
                 match event {
@@ -71,7 +87,15 @@ impl Simul {
                         }
                         break;
                     }
-                    Event::Input => {
+                    Event::Input | Event::Submit | Event::ApprovalShortcut => {
+                        if event == Event::Submit
+                            || (event == Event::ApprovalShortcut
+                                && self.activity.cards.get(&id).is_some_and(Card::approval))
+                        {
+                            changed |= self.activity.cards.get_mut(&id).is_some_and(Card::clear);
+                        } else if self.activity.cards.get(&id).is_some_and(Card::waiting) {
+                            continue;
+                        }
                         self.activity.finished.remove(&id);
                         if let Some(turn @ Turn::Waiting(_)) = self.activity.turns.get_mut(&id) {
                             let start = turn.start();
@@ -88,6 +112,19 @@ impl Simul {
                         {
                             continue;
                         }
+                        if agent && let Some(message) = message.as_deref() {
+                            let screen = if message.starts_with("Approval requested:") {
+                                self.terminals[&id].screen()
+                            } else {
+                                String::new()
+                            };
+                            changed |= self
+                                .activity
+                                .cards
+                                .entry(id.clone())
+                                .or_default()
+                                .notified(message, &screen);
+                        }
                         if let Some(turn @ Turn::Running(_)) = self.activity.turns.get_mut(&id) {
                             *turn = Turn::Waiting(turn.start());
                             self.working.remove(&id);
@@ -99,7 +136,12 @@ impl Simul {
                         }
                     }
                     Event::Title(title) if codex => {
-                        changed |= self.progress(&id, title != "Ready", cx)
+                        let (state, thread) = title.split_once(" | ").unwrap_or((&title, ""));
+                        let thread = thread.trim_end_matches("...");
+                        if state == "Working" && !thread.is_empty() {
+                            self.follow(&id, thread, cx);
+                        }
+                        changed |= self.progress(&id, state != "Ready", cx)
                     }
                     Event::Progress(active, _) => changed |= self.progress(&id, active, cx),
                     _ => {}
@@ -122,12 +164,22 @@ impl Simul {
         self.activity.turns.insert(id.into(), next);
         match next {
             Turn::Running(start) => {
+                if old.is_none()
+                    && let Some(card) = self.activity.cards.get_mut(id)
+                {
+                    card.clear();
+                }
                 self.working.insert(id.into(), start);
                 if self.activity.finished.remove(id) {
                     self.clear_attention(id);
                 }
             }
             Turn::Settling { .. } => {
+                if let Some(card) = self.activity.cards.get_mut(id)
+                    && card.approval()
+                {
+                    card.clear();
+                }
                 self.working.remove(id);
                 let id = id.to_owned();
                 cx.spawn(async move |this, cx| {
@@ -352,15 +404,20 @@ impl Simul {
                             }
                             refresh = Instant::now();
                         }
-                        if minute.elapsed() >= Duration::from_secs(60) {
-                            if s.prefs.sidebar_visible
-                                && (!s.usage.is_empty()
-                                    || s.model.sessions.iter().any(|x| !x.is_active()))
-                            {
-                                cx.notify();
-                            }
+                        let counts_changed = s.refresh_terminals();
+                        let minute_elapsed = minute.elapsed() >= Duration::from_secs(60);
+                        if minute_elapsed {
                             minute = Instant::now();
-                        } else if s.prefs.sidebar_visible && !s.working.is_empty() {
+                        }
+                        if s.prefs.sidebar_visible
+                            && (counts_changed
+                                || s.working
+                                    .keys()
+                                    .any(|id| !s.activity.cards.get(id).is_some_and(Card::waiting))
+                                || minute_elapsed
+                                    && (!s.usage.is_empty()
+                                        || s.model.sessions.iter().any(|x| !x.is_active())))
+                        {
                             cx.notify();
                         }
                     })

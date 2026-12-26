@@ -51,7 +51,7 @@ impl Render for Source {
         let row = div()
             .flex()
             .items_center()
-            .w(px(if self.folder.is_some() { 226. } else { 234. }))
+            .w(px(if self.folder.is_some() { 224. } else { 234. }))
             .gap(px(8.))
             .rounded(px(8.))
             .bg(rgb(app.sidebar_color)
@@ -65,24 +65,22 @@ impl Render for Source {
             && let Some(id) = self.folder.as_deref()
         {
             return row
-                .h(px(22.))
+                .h(px(sidebar::HEADER))
                 .px(px(8.))
                 .text_size(px(11.))
                 .child(app.symbol("folder", 10., SECONDARY))
                 .child(sidebar::title(app.model.folder_title(id)));
         }
-        row.h(px(56.))
+        row.h(px(sidebar::HEIGHT))
             .pl(px(21.))
             .pr(px(10.))
             .child(
                 div()
-                    .size(px(36.))
+                    .size(px(32.))
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(px(8.))
-                    .bg(rgb(WHITE).alpha(0.08))
-                    .child(app.icon(&session.agent_id, 20.)),
+                    .child(app.icon(&session.agent_id, 18.)),
             )
             .child(
                 div()
@@ -121,6 +119,18 @@ fn destination(from: usize, over: usize, above: bool) -> Option<usize> {
     (from != to).then_some(to)
 }
 
+fn member_at(y: f32, heights: impl ExactSizeIterator<Item = f32>) -> Option<usize> {
+    let last = heights.len().checked_sub(1)?;
+    let mut bottom = sidebar::HEADER;
+    for (index, height) in heights.enumerate() {
+        bottom += height + sidebar::GAP;
+        if y < bottom {
+            return Some(index);
+        }
+    }
+    Some(last)
+}
+
 impl Simul {
     fn drop_target(&self, source: &Source, position: Point<Pixels>) -> Option<Target> {
         let cards = &self.ui.cards;
@@ -143,7 +153,7 @@ impl Simul {
             return None;
         }
         let mut over = 0;
-        while over + 1 < groups.len() && y > cards.bounds_for_item(over)?.bottom() + px(2.) {
+        while over + 1 < groups.len() && y > cards.bounds_for_item(over)?.bottom() + px(3.) {
             over += 1;
         }
         let bounds = cards.bounds_for_item(over)?;
@@ -156,10 +166,11 @@ impl Simul {
             if y < frame.top() || y > frame.bottom() {
                 return Some(Target::Leave(original[0].id.clone(), y < frame.top()));
             }
-            // Folder padding and header take 30 pt, followed by 56 pt cards
-            // separated by the same 4 pt gap as the top-level list.
-            let index = ((y - frame.top() - px(30.)) / px(60.)) as usize;
-            let at = original.get(index.min(original.len() - 1))?;
+            let index = member_at(
+                f32::from(y - frame.top()),
+                original.iter().map(|session| self.card_height(&session.id)),
+            )?;
+            let at = original[index];
             let start = original.iter().position(|s| s.id == source.id)?;
             return (source.id != at.id).then(|| Target::Within(at.id.clone(), index < start));
         }
@@ -248,6 +259,18 @@ pub(super) fn drop_area(cards: Stateful<Div>, cx: &mut Context<Simul>) -> Statef
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inline_questions_move_the_drop_targets_below_them() {
+        let heights = [sidebar::HEIGHT + 20., sidebar::HEIGHT, sidebar::HEIGHT];
+        let second = sidebar::HEADER + heights[0] + sidebar::GAP;
+        assert_eq!(member_at(second - 8., heights.into_iter()), Some(0));
+        assert_eq!(member_at(second + 3., heights.into_iter()), Some(1));
+        assert_eq!(
+            member_at(second + heights[1] + 8., heights.into_iter()),
+            Some(2)
+        );
+    }
 
     #[test]
     fn dropping_on_either_edge_of_your_own_card_keeps_its_position() {

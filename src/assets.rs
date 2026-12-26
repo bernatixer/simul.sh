@@ -67,11 +67,17 @@ impl Assets {
             "sun.max",
             "trash",
             "checkmark",
+            "lock",
+            "bubble.left",
+            "exclamationmark.circle",
             "terminal",
             "exclamationmark.triangle",
         ] {
             let tint = match name {
                 "arrow.up.circle.fill" => accent,
+                "lock" | "bubble.left" => 0xffd392,
+                "exclamationmark.circle" => 0xeda8a0,
+                "terminal" => 0xc0ccda,
                 "trash" => 0xff453a,
                 "archivebox" | "exclamationmark.triangle" => 0xff9f0a,
                 "checkmark" => 0xffffff,

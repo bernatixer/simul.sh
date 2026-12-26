@@ -91,21 +91,49 @@ pub(super) fn dot_matrix(width: f32) -> AnyElement {
     .into_any_element()
 }
 
-// A side and the next quarter-circle form one quarter of a 36 pt tile.
+pub(super) fn robot(tint: u32) -> AnyElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            let color = rgb(tint);
+            let area =
+                |x, y, w, h| Bounds::new(bounds.origin + point(px(x), px(y)), size(px(w), px(h)));
+            window.paint_quad(
+                gpui::outline(area(1.5, 3.5, 10., 8.5), color, Default::default())
+                    .corner_radii(px(2.5)),
+            );
+            for (x, y, w, h) in [
+                (5.9, 1., 1.2, 3.),
+                (5.5, 0.5, 2., 2.),
+                (0., 6., 1.25, 3.),
+                (11.75, 6., 1.25, 3.),
+                (4., 6.5, 1.5, 2.5),
+                (7.5, 6.5, 1.5, 2.5),
+            ] {
+                window.paint_quad(fill(area(x, y, w, h), color).corner_radii(px(0.75)));
+            }
+        },
+    )
+    .size(px(13.))
+    .flex_none()
+    .into_any_element()
+}
+
+// A side and the next quarter-circle form one quarter of a 32 pt tile.
 fn edge(phase: f32) -> (f32, f32) {
     let quarter = phase.rem_euclid(1.) * 4.;
-    let distance = quarter.fract() * (20. + 7. * FRAC_PI_2);
-    let (x, y) = if distance <= 20. {
+    let distance = quarter.fract() * (16. + 7. * FRAC_PI_2);
+    let (x, y) = if distance <= 16. {
         (8. + distance, 1.)
     } else {
-        let angle = (distance - 20.) / 7.;
-        (28. + 7. * angle.sin(), 8. - 7. * angle.cos())
+        let angle = (distance - 16.) / 7.;
+        (24. + 7. * angle.sin(), 8. - 7. * angle.cos())
     };
     match quarter as u8 {
         0 => (x, y),
-        1 => (36. - y, x),
-        2 => (36. - x, 36. - y),
-        _ => (y, 36. - x),
+        1 => (32. - y, x),
+        2 => (32. - x, 32. - y),
+        _ => (y, 32. - x),
     }
 }
 
@@ -145,7 +173,7 @@ pub(super) fn working_border(accent: u32, reduced_motion: bool) -> AnyElement {
                     .absolute()
                     .top(px(-1.))
                     .left(px(-1.))
-                    .size(px(36.)),
+                    .size(px(32.)),
                 )
             },
         )
@@ -160,7 +188,7 @@ mod tests {
     fn orbit_stays_on_the_tile_and_wraps() {
         for n in 0..128 {
             let (x, y) = edge(n as f32 / 128.);
-            assert!((1.0..=35.).contains(&x) && (1.0..=35.).contains(&y));
+            assert!((1.0..=31.).contains(&x) && (1.0..=31.).contains(&y));
             assert_eq!(edge(n as f32 / 128.), edge((n - 128) as f32 / 128.));
         }
     }

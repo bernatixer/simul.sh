@@ -13,6 +13,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 mod conversations;
+pub mod feed;
 pub(crate) mod probe;
 #[cfg(test)]
 mod tests;
@@ -253,7 +254,7 @@ fn arguments(
     let mut args = Vec::new();
     if session.agent_id == "codex" {
         for setting in [
-            r#"tui.terminal_title=["run-state"]"#,
+            r#"tui.terminal_title=["run-state","thread-id"]"#,
             "tui.notifications=true",
             r#"tui.notification_method="osc9""#,
             r#"tui.notification_condition="always""#,

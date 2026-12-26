@@ -129,13 +129,75 @@ def check_agents(app):
             assert args == ["--session-id", session["id"].lower()]
             check_claude_reminder(app, folder, session["id"])
         elif name == "codex":
-            assert 'tui.terminal_title=["run-state"]' in args
+            assert 'tui.terminal_title=["run-state","thread-id"]' in args
         assert not any("dangerously" in arg for arg in args)
         app.cmd("type exit\npress return")
         wait_for(lambda: app.status()["sessions"][-1]["isArchived"], message=f"{name} exit")
 
 
+def check_cards(app):
+    folder = app.root / "shared"
+    folder.mkdir()
+    prefix = "01a2a852-7519-79a1-b36e-4cce5"
+    codex = app.data / "codex"
+    events = r"""
+        ask)
+            printf '\033]0;Working | THREAD...\007'
+            printf 'Reason: Deploy to staging?\n'
+            printf '\033]9;Approval requested: example\007'
+            ;;
+        idle)
+            printf '\033[2J\033[H\033[20;1H3 background terminals running · /ps to view\n'
+            printf '\033]0;Ready | THREAD...\007'
+            ;;
+        clear) printf '\033[2J\033[H' ;;
+    """.replace("THREAD", prefix)
+    codex.write_text(codex.read_text().replace("        work)", events + "\n        work)"))
+
+    def launch(name):
+        app.cmd(f"session {name} {folder}")
+        sid = app.status()["sessions"][-1]["id"]
+        wait_for(lambda: sid in app.status()["live"])
+        return sid
+
+    def append(thread, **record):
+        with (app.data / f"{thread}.jsonl").open("a") as out:
+            print(json.dumps(dict(timestamp="2099-01-01T00:00:00Z", **record)), file=out)
+
+    def card(sid):
+        return app.status()["cards"].get(sid, {})
+
+    claude = launch("claude")
+    codex = launch("codex")
+    app.cmd("type ask\npress return")
+    wait_for(lambda: card(codex).get("alert") == {"Approval": "Deploy to staging?"})
+    app.cmd(f"select {claude}\nselect {codex}\nkey 125 0")
+    assert card(codex)["alert"], "Viewing or navigating dismissed approval"
+    app.cmd("key 16 0 y")
+    wait_for(lambda: card(codex)["alert"] is None, message="Approval shortcut left a stale question")
+    app.cmd("press return\ntype idle\npress return")
+    for n in range(4):
+        item = dict(type="SubAgentActivity", kind="started", agent_thread_id=str(n), agent_path=f"/root/a{n}")
+        append(prefix, type="event_msg", payload=dict(type="item_completed", item=item))
+    append(claude.lower(), type="user", message={"content": [{"tool_use_id": "0", "type": "tool_result"}]},
+           toolUseResult={"backgroundTaskId": "server"})
+    wait_for(lambda: len(card(codex)["report"]["agents"]) == 4 and card(codex)["terminals"] == 3,
+             message="Missing idle work badges")
+    wait_for(lambda: "server" in card(claude).get("report", {}).get("shells", {}))
+    assert not card(claude)["report"]["agents"] and not card(codex)["report"]["shells"]
+    app.cmd("type clear\npress return")
+    wait_for(lambda: card(codex)["terminals"] == 0)
+    app.cmd("sleep")
+    assert codex not in app.status()["cards"]
+    assert "server" in card(claude)["report"]["shells"]
+    assert "server" not in (app.data / "sessions.json").read_text()
+
+
 def run(bundle):
+    with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+        with TestCopy(bundle, tmp, ("codex", "claude")) as app:
+            check_cards(app)
+        print("Passed approvals, background work and session isolation")
     with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
         check_updates(tmp)
         check_clipboard(tmp)

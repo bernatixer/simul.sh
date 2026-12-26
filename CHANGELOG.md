@@ -10,10 +10,18 @@ section renamed to `## [X.Y.Z] - YYYY-MM-DD` and uses it as the release notes.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-26
+
 ### Added
+- Session cards show questions and approval requests, plus counts of active
+  subagents and background shells. Hover over a count for details.
 - Build Simul from source with one command on simul.sh.
 
 ### Changed
+- The sidebar uses a graphite highlight for the selected session. Questions
+  and approval requests stay amber, even on the selected card.
+- Each session has its own card. Collapsed folders show how many sessions
+  need an answer and how much work is still running.
 - The demo on simul.sh now shows launch folders and screenshot previews.
 
 ## [0.14.0] - 2026-12-23
@@ -373,7 +381,8 @@ First version, built and run locally.
   the terminal's background color.
 - Session metadata stored as versioned JSON with a backup copy.
 
-[Unreleased]: https://github.com/bernatixer/simul.sh/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/bernatixer/simul.sh/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/bernatixer/simul.sh/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/bernatixer/simul.sh/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/bernatixer/simul.sh/compare/v0.12.0...v0.13.1
 [0.12.0]: https://github.com/bernatixer/simul.sh/compare/v0.11.0...v0.12.0

@@ -158,6 +158,7 @@ impl Simul {
                 "sidebar":self.prefs.sidebar_visible,
                 "sessions":self.model.sessions,
                 "errors":self.errors, "storage":self.storage_error,
+                "cards":self.activity.cards,
                 "working":self.working.keys().collect::<Vec<_>>(),
                 "waiting":self.attention, "visible":self.visible,
                 "live":self.terminals.iter().filter(|(_,term)|!term.exited())

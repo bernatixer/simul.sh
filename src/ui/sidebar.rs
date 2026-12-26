@@ -2,6 +2,10 @@ use super::*;
 use gpui::{ClickEvent, Div};
 use simul::model::Session;
 
+pub(super) const HEADER: f32 = 31.;
+pub(super) const GAP: f32 = 5.;
+pub(super) const HEIGHT: f32 = 57.;
+
 // A folder with one awake session looks and behaves like a single card.
 pub(super) fn groups<'a>(order: &'a [&'a Session]) -> impl Iterator<Item = &'a [&'a Session]> {
     order.chunk_by(|a, b| a.folder_id.is_some() && a.folder_id == b.folder_id)
@@ -18,7 +22,7 @@ impl Simul {
             .min_h_0()
             .overflow_y_scroll()
             .track_scroll(&self.ui.cards)
-            .gap(px(4.))
+            .gap(px(6.))
             .px(px(8.))
             .pt(px(2.))
             .pb(px(8.));
@@ -91,38 +95,42 @@ impl Simul {
     ) -> AnyElement {
         let title = self.model.folder_title(id);
         let editing = self.rename_field(id, true, cx);
+        let counts = if collapsed {
+            self.counts(sessions)
+        } else {
+            status::Counts::default()
+        };
+        let waiting = counts.waiting;
+        let urgent = collapsed && waiting > 0;
+        let color = if urgent { status::AMBER } else { 0xb6bac1 };
         let mut header = div()
             .id(format!("folder-{id}"))
             .role(Role::Button)
             .aria_label(title.to_owned())
             .aria_expanded(!collapsed)
             .flex()
+            .flex_none()
             .items_center()
             .w_full()
-            .h(px(22.))
-            .gap(px(6.))
-            .px(px(6.))
-            .text_color(rgb(SECONDARY))
-            .text_size(px(11.))
+            .h(px(HEADER))
+            .gap(px(5.))
+            .px(px(10.))
+            .text_color(rgb(color))
+            .text_size(px(11.5))
             .line_height(px(14.))
             .font_weight(FontWeight::MEDIUM)
-            .child(
-                div()
-                    .size(px(14.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(self.symbol(
-                        if collapsed {
-                            "chevron.right"
-                        } else {
-                            "chevron.down"
-                        },
-                        8.,
-                        SECONDARY,
-                    )),
-            )
-            .child(self.symbol("folder", 10., SECONDARY));
+            .rounded(px(9.))
+            .hover(|style| style.bg(rgb(WHITE).alpha(0.04)))
+            .child(self.symbol(
+                if collapsed {
+                    "chevron.right"
+                } else {
+                    "chevron.down"
+                },
+                8.,
+                SECONDARY,
+            ))
+            .child(self.symbol("folder", 12., SECONDARY));
         if let Some(field) = editing {
             header = header.child(field);
         } else {
@@ -148,29 +156,64 @@ impl Simul {
         }
         let unread = collapsed && sessions.iter().any(|s| self.attention.contains(&s.id));
         header = header
-            .when(unread, |el| el.child(self.badge()))
-            .child(div().text_size(px(10.)).child(sessions.len().to_string()));
+            .when(collapsed, |el| el.children(self.badges(id, counts, false)))
+            .when(urgent, |el| {
+                el.child(
+                    div()
+                        .flex_none()
+                        .text_size(px(10.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(format!("{waiting} waiting")),
+                )
+            })
+            .when(unread && !urgent, |el| el.child(self.badge()))
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(px(10.))
+                    .text_color(rgb(SECONDARY))
+                    .child(sessions.len().to_string()),
+            );
         div()
             .relative()
             .flex()
             .flex_col()
             .flex_none()
-            .gap(px(4.))
-            .p(px(3.))
-            .rounded(px(10.))
-            .border_1()
-            .border_color(rgb(WHITE).alpha(0.08))
+            .rounded(px(11.))
+            .bg(rgb(self.sidebar_color).blend(rgb(0).alpha(0.115)))
             .child(header)
             .when(!collapsed, |el| {
-                el.children(
-                    sessions
-                        .iter()
-                        .enumerate()
-                        .map(|(i, s)| self.card(s, slot + i, Some(id), cx)),
+                el.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(GAP))
+                        .px(px(GAP))
+                        .pb(px(GAP))
+                        .children(
+                            sessions
+                                .iter()
+                                .enumerate()
+                                .map(|(i, s)| self.card(s, slot + i, Some(id), cx)),
+                        ),
                 )
             })
             .children(self.drop_hint(&sessions[0].id, false, cx))
             .into_any_element()
+    }
+
+    pub(super) fn card_height(&self, id: &str) -> f32 {
+        if self
+            .activity
+            .cards
+            .get(id)
+            .and_then(|c| c.notice())
+            .is_some()
+        {
+            HEIGHT + 20.
+        } else {
+            HEIGHT
+        }
     }
 
     fn card(
@@ -182,49 +225,43 @@ impl Simul {
     ) -> AnyElement {
         let id = &session.id;
         let selected = !self.is_draft() && self.model.selected.as_ref() == Some(id);
-        let unread = self.attention.contains(id);
-        let since = self.working.get(id);
-        let accent = rgb(self.accent);
-        let primary = rgb(0xe0e0e0);
-        let contrast = if selected { rgb(0xe5e5e5) } else { primary };
-        let mut fill =
-            rgb(self.sidebar_color).blend(primary.alpha(if selected { 0.22 } else { 0.05 }));
-        let stroke = if unread {
-            fill = fill.blend(accent.alpha(0.10));
-            accent.alpha(0.35)
-        } else {
-            contrast.alpha(if selected { 0.18 } else { 0.07 })
-        };
+        let notice = self.activity.cards.get(id).and_then(|card| card.notice());
+        let waiting = notice.is_some_and(|n| n.waiting());
+        let unread = !waiting && self.attention.contains(id);
+        let since = self.working.get(id).filter(|_| !waiting);
+        let fill =
+            rgb(self.sidebar_color).blend(rgb(WHITE).alpha(if selected { 0.13 } else { 0.035 }));
+        let radius = px(if folder.is_some() { 8. } else { 10. });
         let tile = div()
-            .size(px(36.))
+            .size(px(32.))
             .flex_none()
             .relative()
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(8.))
-            .bg(contrast.alpha(if selected { 0.10 } else { 0.06 }))
-            .child(self.icon(&session.agent_id, 20.))
-            .when(since.is_some() || self.is_launching(id), |el| {
-                el.child(graphics::working_border(self.accent, cx.reduce_motion()))
-            })
+            .child(self.icon(&session.agent_id, 18.))
+            .when(
+                since.is_some() || (!waiting && self.is_launching(id)),
+                |el| el.child(graphics::working_border(self.accent, cx.reduce_motion())),
+            )
             .when(unread, |el| {
                 el.child(self.badge().absolute().top(px(-3.)).right(px(-3.)))
             });
         let editing = self.rename_field(id, false, cx);
         let renaming = editing.is_some();
+        let secondary = if selected { 0xc5c9d0 } else { SECONDARY };
         let heading = div()
             .flex()
             .items_center()
             .w_full()
             .gap(px(4.))
-            .text_size(px(12.5))
+            .text_size(px(12.75))
             .line_height(px(17.))
-            .text_color(rgb(if selected { 0xe5e6e8 } else { 0xe1e2e4 }))
-            .font_weight(if selected || unread {
+            .text_color(rgb(if selected { WHITE } else { 0xe4e5e8 }))
+            .font_weight(if selected || unread || waiting {
                 FontWeight::SEMIBOLD
             } else {
-                FontWeight::NORMAL
+                FontWeight::MEDIUM
             })
             .child(editing.unwrap_or_else(|| title(&session.title).into_any_element()))
             .children(since.map(|since| {
@@ -238,52 +275,80 @@ impl Simul {
                     .flex_none()
                     .text_size(px(10.5))
                     .font_weight(FontWeight::NORMAL)
-                    .text_color(rgb(SECONDARY))
+                    .text_color(rgb(secondary))
                     .child(text)
             }));
+        let mut badges = self.badges(id, self.counts(&[session]), selected);
+        let under_time = since.is_some() && self.prefs.show_details;
         let labels = div()
             .flex()
             .flex_col()
             .flex_1()
             .min_w_0()
-            .gap(px(2.))
+            .gap(px(1.))
             .child(heading)
-            .when(self.prefs.show_details, |el| {
-                el.relative()
-                    .top(px(-1.5))
-                    .child(self.directory(session, selected))
+            .when(self.prefs.show_details, |labels| {
+                labels.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .w_full()
+                        .gap(px(4.))
+                        .child(self.directory(session, selected).flex_1().min_w_0())
+                        .when(under_time, |line| line.children(badges.take())),
+                )
             });
-
-        let row = div()
-            .id(id.clone())
-            .role(Role::Button)
-            .aria_label(session.title.clone())
-            .aria_selected(selected)
-            .relative()
+        let content = div()
             .flex()
             .items_center()
-            .flex_none()
             .w_full()
-            .h(px(56.))
-            .pl(px(6.))
-            .pr(px(9.))
             .gap(px(8.))
-            .rounded(px(8.))
-            .border_1()
-            .bg(fill)
-            .border_color(stroke)
+            .h(px(36.))
             .child(
                 div()
                     .w(px(6.))
                     .flex_none()
-                    .text_size(px(9.))
+                    .text_size(px(9.5))
                     .line_height(px(12.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(if selected { 0xb4b5b9 } else { 0xa7a8ac }))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgb(secondary))
                     .when(slot <= 9, |n| n.child(slot.to_string())),
             )
             .child(tile)
             .child(labels)
+            .children(badges);
+        let name = notice.map_or_else(
+            || session.title.clone(),
+            |n| format!("{}, {}", session.title, n.text()),
+        );
+        let row = div()
+            .id(id.clone())
+            .role(Role::Button)
+            .aria_label(name)
+            .aria_selected(selected)
+            .relative()
+            .flex()
+            .flex_col()
+            .justify_center()
+            .flex_none()
+            .w_full()
+            .h(px(self.card_height(id)))
+            .px(px(if folder.is_some() { 8. } else { 13. }))
+            .rounded(radius)
+            .bg(fill)
+            .hover(move |style| style.bg(fill.blend(rgb(WHITE).alpha(0.04))))
+            .when(selected, |row| {
+                row.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(radius)
+                        .border_1()
+                        .border_color(rgb(WHITE).alpha(0.09)),
+                )
+            })
+            .child(content)
+            .children(notice.map(|n| self.notice_row(id, n)))
             .children(self.drop_hint(id, folder.is_some(), cx));
         if renaming {
             return row.into_any_element();
@@ -312,7 +377,7 @@ impl Simul {
             .text_ellipsis_start()
             .text_size(px(10.5))
             .line_height(px(14.))
-            .text_color(rgb(if selected { 0xb4b5b9 } else { 0xa7a8ac }))
+            .text_color(rgb(if selected { 0xc9ccd2 } else { SECONDARY }))
             .child(abbreviate(&session.working_directory, &self.home))
     }
 

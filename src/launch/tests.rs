@@ -158,7 +158,7 @@ fn codex_uses_an_exact_id_and_never_uses_last() {
     session.record_launch();
     let fresh = arguments(&session, "", None).unwrap();
     assert_eq!(fresh.len(), 8);
-    assert_eq!(fresh[1], r#"tui.terminal_title=["run-state"]"#);
+    assert_eq!(fresh[1], r#"tui.terminal_title=["run-state","thread-id"]"#);
     assert!(
         !fresh
             .iter()
@@ -226,4 +226,44 @@ fn probe_rejects_bad_exit_and_bounds_both_silence_and_a_closed_pipe() {
         let error = probe::output(&mut cmd, Duration::from_millis(25)).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::TimedOut);
     }
+}
+
+#[test]
+fn codex_rollout_requires_a_unique_cli_thread_inside_sessions() {
+    let dir = Fixture::new();
+    let root = dir.0.join("sessions");
+    fs::create_dir(&root).unwrap();
+    let prefix = "01a2a852-7519-79a1-b36e-4cce5";
+    let db = dir.0.join("state_5.sqlite");
+    let query = |sql: &str| {
+        assert!(
+            Command::new("/usr/bin/sqlite3")
+                .arg(&db)
+                .arg(sql)
+                .status()
+                .unwrap()
+                .success()
+        );
+    };
+    query("CREATE TABLE threads(id TEXT,source TEXT,rollout_path TEXT)");
+    for n in 0..2 {
+        let id = format!("{prefix}000000{n}");
+        let path = root.join(format!("rollout-{id}.jsonl"));
+        fs::write(&path, "").unwrap();
+        query(&format!(
+            "INSERT INTO threads VALUES ('{id}','cli','{}')",
+            path.display()
+        ));
+        assert_eq!(
+            conversations::rollout(&dir.0, &id),
+            Some(path.canonicalize().unwrap())
+        );
+    }
+    assert_eq!(conversations::rollout(&dir.0, prefix), None);
+    assert_eq!(conversations::rollout(&dir.0, "01a*"), None);
+    query("UPDATE threads SET rollout_path='/tmp/other.jsonl'");
+    assert_eq!(
+        conversations::rollout(&dir.0, &format!("{prefix}0000000")),
+        None
+    );
 }

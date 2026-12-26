@@ -231,6 +231,7 @@ void simul_term_paste(void *ptr, const char *text, size_t len) {
 void simul_term_return(void *ptr) {
     SimulTerminalView *view = (__bridge SimulTerminalView *)ptr;
     if (!view.terminal) return;
+    [view send:TermInput value:1 message:NULL];
     ghostty_input_key_s key = {
         .action = GHOSTTY_ACTION_PRESS, .keycode = kVK_Return, .text = "\r", .unshifted_codepoint = 13,
     };
@@ -443,7 +444,14 @@ static NSString *plainText(id value) {
 - (void)keyDown:(NSEvent *)event {
     if (!_terminal || !_visible) return;
     [_clipboard hidePreview];
-    [self send:TermInput value:0 message:NULL];
+    BOOL submit = !self.hasMarkedText && (event.keyCode == kVK_Escape ||
+        (event.keyCode == kVK_ANSI_C && (event.modifierFlags & NSEventModifierFlagControl)) ||
+        ((event.keyCode == kVK_Return || event.keyCode == kVK_ANSI_KeypadEnter) &&
+         !(event.modifierFlags & (NSEventModifierFlagShift | NSEventModifierFlagOption))));
+    BOOL choice = !self.hasMarkedText && !(event.modifierFlags &
+        (NSEventModifierFlagControl | NSEventModifierFlagCommand | NSEventModifierFlagOption)) &&
+        (event.keyCode == kVK_ANSI_Y || event.keyCode == kVK_ANSI_N || event.keyCode == kVK_ANSI_P);
+    [self send:TermInput value:submit ? 1 : choice ? 2 : 0 message:NULL];
     if ((event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask) == NSEventModifierFlagControl &&
         [event.charactersIgnoringModifiers isEqual:@"v"]) [_clipboard rememberImage];
 

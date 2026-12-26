@@ -15,6 +15,8 @@ pub enum Event {
     Progress(bool, Option<u8>),
     Attention(Option<String>),
     Input,
+    Submit,
+    ApprovalShortcut,
     Exited,
 }
 
@@ -71,6 +73,8 @@ unsafe extern "C" fn deliver(ctx: *const c_void, kind: i32, value: i32, message:
         0 => Event::Title(text().unwrap_or_default()),
         1 => Event::Progress(true, u8::try_from(value).ok().filter(|n| *n <= 100)),
         2 => Event::Attention(text().filter(|s| !s.is_empty())),
+        3 if value == 1 => Event::Submit,
+        3 if value == 2 => Event::ApprovalShortcut,
         3 => Event::Input,
         4 => Event::Exited,
         5 => Event::Progress(false, None),
