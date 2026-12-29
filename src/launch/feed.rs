@@ -103,6 +103,10 @@ impl Feed {
         self.path.is_some()
     }
 
+    pub fn has_tool_question(&self) -> bool {
+        self.question_id.is_some()
+    }
+
     pub fn connect(&mut self, id: &str) {
         if !conversations::valid_id(id) {
             return;

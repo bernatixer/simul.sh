@@ -41,8 +41,8 @@ update it in the same change that adds, alters or removes a feature.
 
 ## Starting a session
 
-- ⌘N or ⌘T opens the new-session page: pick an agent, a folder and an
-  optional title.
+- Click + in the sidebar toolbar or press ⌘N or ⌘T.
+  Pick an agent, a folder and an optional title.
 - ⇧⌘N or ⇧⌘T does the same, but the new session joins the current one's
   folder (making one with the current session if needed).
 - ⇥ / ⇧⇥ cycle the highlighted agent, ↩ starts it (wherever focus is on the page).
@@ -51,45 +51,45 @@ update it in the same change that adds, alters or removes a feature.
 
 ## Sidebar
 
-- Each session has a separate card with its agent logo, title and launch folder.
-  A lighter gray card marks the selected session. You can hide the path in
-  Settings. It shows where the session started, even if the agent changes
-  checkouts.
+- Each session has a gray card with the title and launch folder next to
+  the agent logo. The selected card has a lighter gray background and a
+  thin outline. Cards grow taller with the window.
+- The path shows where the session started, even if the agent changes
+  checkouts. Hide paths in Settings for shorter cards.
 - If you leave the title blank, Simul uses the name of the launch folder.
   You can rename the session at any time.
-- Hover a session for its full launch folder. Right-click to copy the folder
-  path or show it in Finder.
-- ⌘1…⌘9 jump to the first nine visible sessions; drag cards to reorder.
-  ⌃⇥ goes back to the session viewed before.
-- Folders: sessions started with ⇧⌘N sit together in a box titled after
-  the first one until renamed (double-click its header, or right-click ▸
-  Rename Folder); click its header to collapse it immediately (not remembered
-  across launches). A folder shows only while two or more of its sessions are
-  awake; drag cards inside it to reorder them, and drag its header to move
-  the folder as one. A collapsed folder shows how many sessions need an
-  answer and the total counts of subagents and background shells.
-  Dropping a card on the middle of another card or folder groups them;
-  dragging a card out of its folder takes it out.
+- Hover a session to see the full path to its launch folder.
+- The first nine visible sessions show their shortcuts (⌘1…⌘9) below the
+  agent logo. If you hide paths, shortcuts move under the title.
+  ⌃⇥ goes back to the previous session.
+- Sessions started with ⇧⌘N share a dark gray folder named after the first
+  session. Double-click the header or right-click ▸ Rename Folder to rename
+  it. A folder appears when at least two of its sessions are awake.
+- Click a folder header to collapse it. The header shows how many sessions
+  need an answer and the total counts of subagents and background shells.
+  Folders reopen when you relaunch Simul.
+- Drag cards to reorder sessions or drag a header to move the whole folder.
+  Drop a session on the middle of another session or folder to group them.
+  Drag a session out of a folder to remove it from the group.
 - Sleep (right-click or Session menu) stops a session and lists it under
   Sleeping, above Limits, with how long it has slept. Selecting it wakes it
   and resumes its conversation; it rejoins its folder.
-- Double-click a card (or right-click ▸ Rename) to rename it inline; Return
-  or a click anywhere else saves, Escape cancels.
-- Right-click opens Simul's own menu (an icon per action; ⌃-click works too):
-  rename, copy folder path, show in Finder, sleep or wake, unarchive, archive,
-  delete metadata. Archive (amber)
-  and Delete Metadata (red, last) keep the agent's conversation.
+- Double-click a card or right-click ▸ Rename to rename the session.
+  Press Return or click elsewhere to save. Escape cancels.
+- Right-click or ⌃-click a session for Rename and Sleep, followed by
+  Archive (amber) and Delete Metadata (red). Sleep changes to Wake for
+  sleeping sessions and Unarchive for archived sessions.
 - Archived sessions sit behind a footer button, newest first, with their
   age; selecting one shows it, Unarchive brings it back.
 - ⌘B shows or hides the sidebar.
 
 ## Knowing what needs you
 
-- **Working:** a light orbits the agent logo, with the time since the turn
-  started (a still outline with Reduce Motion). An agent that stops
-  mid-turn to ask something counts as waiting, not working, until you
-  answer.
-- **Questions and approvals** appear in amber on the session card. Opening
+- **Working** sessions show a light orbiting the agent logo (a still
+  outline with Reduce Motion). The timer shows `<1m` for the first minute,
+  then whole minutes or hours. An agent that stops mid-turn to ask
+  something counts as waiting until you answer.
+- **Questions and approvals** appear in amber below the title. Opening
   the session keeps the question visible. Answer in the terminal as usual.
   Hover over a shortened question to read it in full.
 - **Background work** stays visible when the main agent goes idle. The robot
@@ -102,16 +102,18 @@ update it in the same change that adds, alters or removes a feature.
   details stay in memory and disappear when you stop or sleep a session.
   Cards can also show a question or a failed test, build or deployment
   from the end of a reply.
-- **Unread replies:** a blue dot marks a session you aren't viewing that
-  finished a turn, sent a notification, rang the bell or finished a shell
-  command. Viewing the session clears it.
+- **Unread replies:** the session title and the outline around the agent
+  logo turn blue when a session finishes a turn, sends a notification,
+  rings the bell or finishes a shell command while you're away. Opening
+  the session clears the highlight. Collapsed folders still show a dot.
 - **Notifications:** a session that needs you posts a macOS notification,
   unless Simul is in front showing that session. For Claude: the start
   of its last reply, read from Claude's own transcript (or its message, such as a permission request).
   Other agents: "Finished, waiting for you" or "Needs your attention".
   Simul sends one notification per session until you view it. Clicking
-  the notification opens the session and clears the notification and badge.
-  Claude's idle reminder won't bring them back for the same reply.
+  the notification opens the session and clears the notification and highlight.
+  If Claude ends a reply with a question, the question stays in the sidebar.
+  The end of the turn and Claude's idle reminder count as the same alert.
   You can turn notifications off in Settings.
 - **Menu bar:** Simul's mark with the number of sessions waiting. Its menu
   lists waiting and working sessions (with when each started working),

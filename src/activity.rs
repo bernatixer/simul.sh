@@ -3,6 +3,15 @@ use terminal::Event;
 mod cards;
 pub(crate) use cards::Card;
 
+// Ghostty can deliver Claude's idle prompt as a desktop notification or a bare bell.
+fn claude_reminder(message: Option<&str>) -> bool {
+    message.is_none_or(|text| {
+        text.trim()
+            .trim_end_matches('.')
+            .ends_with("Claude is waiting for your input")
+    })
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Turn {
     Running(Instant),
@@ -88,30 +97,27 @@ impl Simul {
                         break;
                     }
                     Event::Input | Event::Submit | Event::ApprovalShortcut => {
-                        if event == Event::Submit
+                        let answered = event == Event::Submit
                             || (event == Event::ApprovalShortcut
-                                && self.activity.cards.get(&id).is_some_and(Card::approval))
-                        {
+                                && self.activity.cards.get(&id).is_some_and(Card::approval));
+                        if answered {
                             changed |= self.activity.cards.get_mut(&id).is_some_and(Card::clear);
                         } else if self.activity.cards.get(&id).is_some_and(Card::waiting) {
                             continue;
                         }
-                        self.activity.finished.remove(&id);
                         if let Some(turn @ Turn::Waiting(_)) = self.activity.turns.get_mut(&id) {
                             let start = turn.start();
                             *turn = Turn::Running(start);
                             self.working.insert(id.clone(), start);
                             changed = true;
-                        }
-                    }
-                    Event::Attention(message) => {
-                        // Claude sends an idle reminder a minute after the reply.
-                        if claude
-                            && message.as_deref() == Some("Claude is waiting for your input")
-                            && self.activity.finished.contains(&id)
-                        {
+                        } else if claude && !answered {
+                            // Typing a draft or navigating doesn't start a new turn.
                             continue;
                         }
+                        self.activity.finished.remove(&id);
+                    }
+                    Event::Attention(message) => {
+                        let finished = claude && claude_reminder(message.as_deref());
                         if agent && let Some(message) = message.as_deref() {
                             let screen = if message.starts_with("Approval requested:") {
                                 self.terminals[&id].screen()
@@ -130,7 +136,7 @@ impl Simul {
                             self.working.remove(&id);
                             changed = true;
                         }
-                        changed |= self.flag_attention(&id, message, false, cx);
+                        changed |= self.flag_attention(&id, message, finished, cx);
                         if codex || claude {
                             self.refresh_usage(cx);
                         }
@@ -223,19 +229,15 @@ impl Simul {
         finished: bool,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.attention.contains(id) {
-            return false;
-        }
         let Some(s) = self.model.get(id) else {
             return false;
         };
-        // Viewing a reply clears its badge, but the turn stays finished.
-        if finished {
-            self.activity.finished.insert(id.into());
-        } else {
-            self.activity.finished.remove(id);
+        // The transcript, completion timer and idle prompt can arrive in any
+        // order. Reading the first alert clears only the badge.
+        if finished && !self.activity.finished.insert(id.into()) {
+            return false;
         }
-        if self.visible.as_deref() == Some(id) && mac::active() {
+        if self.attention.contains(id) || (self.visible.as_deref() == Some(id) && mac::active()) {
             return false;
         }
         self.attention.insert(id.into());
@@ -392,8 +394,9 @@ impl Simul {
 
     pub(crate) fn start_timers(&self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            let mut minute = Instant::now();
-            let mut refresh = Instant::now();
+            let mut last_tick = Instant::now();
+            let mut minute = last_tick;
+            let mut refresh = last_tick;
             loop {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
                 if this
@@ -405,21 +408,27 @@ impl Simul {
                             refresh = Instant::now();
                         }
                         let counts_changed = s.refresh_terminals();
-                        let minute_elapsed = minute.elapsed() >= Duration::from_secs(60);
+                        let now = Instant::now();
+                        let minute_elapsed = now.duration_since(minute) >= Duration::from_secs(60);
                         if minute_elapsed {
-                            minute = Instant::now();
+                            minute = now;
                         }
+                        // Each turn crosses the minute boundary at a different time.
+                        let turn_changed = |(id, start): (&String, &Instant)| {
+                            now.duration_since(*start).as_secs() / 60
+                                != last_tick.duration_since(*start).as_secs() / 60
+                                && !s.activity.cards.get(id).is_some_and(Card::waiting)
+                        };
                         if s.prefs.sidebar_visible
                             && (counts_changed
-                                || s.working
-                                    .keys()
-                                    .any(|id| !s.activity.cards.get(id).is_some_and(Card::waiting))
+                                || s.working.iter().any(turn_changed)
                                 || minute_elapsed
                                     && (!s.usage.is_empty()
                                         || s.model.sessions.iter().any(|x| !x.is_active())))
                         {
                             cx.notify();
                         }
+                        last_tick = now;
                     })
                     .is_err()
                 {
@@ -434,6 +443,19 @@ impl Simul {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn claude_reminders_are_distinct_from_permission_requests() {
+        assert!(claude_reminder(None));
+        assert!(claude_reminder(Some("Claude is waiting for your input")));
+        assert!(claude_reminder(Some(
+            "Claude Code: Claude is waiting for your input.\n"
+        )));
+        assert!(!claude_reminder(Some(
+            "Claude needs your permission to use Bash"
+        )));
+    }
+
     #[test]
     fn short_gaps_keep_the_same_turn_and_new_reports_do_not_extend_the_delay() {
         let start = Instant::now();

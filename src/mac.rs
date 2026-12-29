@@ -30,7 +30,6 @@ unsafe extern "C" {
     fn mac_choose(path: *const c_char);
     fn mac_confirm(action: *const c_char, id: *const c_char);
     fn mac_error(message: *const c_char);
-    fn mac_file(path: *const c_char, copy: bool);
     fn mac_notify(id: *const c_char, title: *const c_char, message: *const c_char);
     fn mac_accent() -> u32;
     fn mac_sidebar(bg: u32) -> u32;
@@ -141,9 +140,6 @@ pub fn choose(path: &str) {
 }
 pub fn error(message: &str) {
     unsafe { mac_error(string(message).as_ptr()) }
-}
-pub fn file(path: &str, copy: bool) {
-    unsafe { mac_file(string(path).as_ptr(), copy) }
 }
 pub fn confirm(delete: bool, id: &str) {
     let command = if delete { c"delete" } else { c"archive" };

@@ -143,13 +143,6 @@ impl Simul {
                     "character.cursor.ibeam",
                     Action::Rename(id.clone()),
                 ))
-                .child(item(
-                    "Copy Folder Path",
-                    "doc.on.doc",
-                    Action::CopyPath(id.clone()),
-                ))
-                .child(item("Show in Finder", "folder", Action::Reveal(id.clone())))
-                .child(divider())
                 .child(state_action)
                 .child(divider())
                 .when(!session.is_archived, |panel| {

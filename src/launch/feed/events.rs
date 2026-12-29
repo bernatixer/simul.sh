@@ -72,6 +72,7 @@ impl Feed {
                 for block in message["content"].as_array().into_iter().flatten() {
                     let input = &block["input"];
                     if block["type"] == "text" && message["stop_reason"] == "end_turn" {
+                        self.question_id = None;
                         self.report.notice = block["text"].as_str().and_then(Notice::reply);
                     }
                     let Some(id) = block["id"].as_str() else {

@@ -99,15 +99,6 @@ void mac_quit(void) {
     dispatch_async(dispatch_get_main_queue(), ^{ [NSApp terminate:nil]; });
 }
 
-void mac_file(const char *path, bool copy) {
-    if (copy) {
-        [NSPasteboard.generalPasteboard clearContents];
-        [NSPasteboard.generalPasteboard setString:@(path) forType:NSPasteboardTypeString];
-    } else {
-        [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[[NSURL fileURLWithPath:@(path)]]];
-    }
-}
-
 @interface SimulField : NSTextField <NSTextFieldDelegate>
 @property BOOL title;
 @property BOOL cancelled;

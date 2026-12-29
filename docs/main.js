@@ -128,7 +128,7 @@ function setupDemo() {
   function setState(i, state) {
     const s = sessions[i];
     s.state = state;
-    if (i !== selected && (state === 'done' || state === 'waiting')) s.unread = true;
+    s.unread = i !== selected && state === 'done';
     renderTabs();
     if (i === selected) renderTerminal();
     updateTimer();
@@ -160,8 +160,10 @@ function setupDemo() {
       tab.tabIndex = i === selected ? 0 : -1;
       tab.classList.toggle('is-selected', i === selected);
       tab.classList.toggle('is-unread', s.unread);
+      tab.classList.toggle('is-waiting', s.state === 'waiting');
       tab.querySelector('.tile').classList.toggle('is-working', s.state === 'working');
-      tab.querySelector('[data-status]').textContent = s.state === 'working' ? elapsed(s) : '';
+      tab.querySelector('[data-status]').textContent =
+        s.state === 'working' ? elapsed(s) : s.state === 'waiting' ? 'Waiting' : '';
       const label = `${tab.querySelector('.s-title').textContent}: ${
         { working: 'working', waiting: 'needs your answer', done: 'done', idle: 'idle' }[s.state]}`;
       tab.setAttribute('aria-label', label);

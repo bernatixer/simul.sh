@@ -100,20 +100,40 @@ def check_window(app):
 
 
 def check_claude_reminder(app, folder, session_id):
-    app.cmd("type work\npress return\ntype reply\npress return\nselect shell-1")
-    wait_for(lambda: session_id in app.status()["waiting"], message="Missing completion alert")
-    app.cmd("select claude\nselect shell-1")
-    assert session_id not in app.status()["waiting"]
+    def unread():
+        return session_id in app.status()["waiting"]
 
-    # Claude sends this reminder without any new input from the user.
+    def ask(text):
+        message = {"stop_reason": "end_turn", "content": [{"type": "text", "text": text}]}
+        record = dict(timestamp="2099-01-01T00:00:00Z", type="assistant", message=message)
+        with (app.data / f"{session_id.lower()}.jsonl").open("a") as out:
+            print(json.dumps(record), file=out)
+        wait_for(lambda: app.status()["cards"].get(session_id, {}).get("report", {}).get("notice")
+                 == {"Question": text}, message="Missing question on Claude card")
+
+    # Read a question before the terminal's completion timer fires.
+    app.cmd("type work\npress return\ntype reply\npress return\nselect shell-1")
+    ask("Deploy now?")
+    wait_for(unread, message="Missing question alert")
+    app.cmd("select claude\nselect shell-1\nwait 2.8")
+    assert not unread(), "Completion repeated the question alert"
+
     (folder / "remind").touch()
     wait_for(lambda: "reminder sent" in app.cmd("screen claude"), message="Missing idle reminder")
     app.cmd("wait 0.2")
-    assert session_id not in app.status()["waiting"], "A read reply became unread again"
+    assert not unread(), "A read reply became unread again"
 
-    app.cmd("select claude\ntype work\npress return\ntype finish\npress return\nselect shell-1")
-    wait_for(lambda: session_id in app.status()["waiting"], message="Missing next completion alert")
-    app.cmd("select claude")
+    (folder / "remind").unlink()
+    app.cmd("select claude\ntype work\npress return\ntype reply\npress return\nselect shell-1")
+    wait_for(unread, message="Missing next completion alert")
+    app.cmd("select claude\ntype draft\nselect shell-1")
+    (folder / "remind").touch()
+    wait_for(lambda: app.cmd("screen claude").count("reminder sent") == 2)
+    app.cmd("wait 0.2")
+    assert not unread(), "Typing a draft let the idle reminder through"
+    ask("Run the tests?")
+    assert not unread(), "A late transcript repeated the completion alert"
+    app.cmd("select claude\npress return")
 
 
 def check_agents(app):

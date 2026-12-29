@@ -40,7 +40,7 @@ pub(super) fn preview(
 }
 
 impl Render for Source {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(owner) = self.owner.upgrade() else {
             return div();
         };
@@ -48,47 +48,48 @@ impl Render for Source {
         let Some(session) = app.model.get(&self.id) else {
             return div();
         };
+        let nested = self.folder.is_some() && !self.header;
         let row = div()
             .flex()
             .items_center()
-            .w(px(if self.folder.is_some() { 224. } else { 234. }))
-            .gap(px(8.))
-            .rounded(px(8.))
+            .w(px(if nested {
+                234. - 2. * sidebar::INSET
+            } else {
+                234.
+            }))
+            .rounded(px(sidebar::RADIUS))
             .bg(rgb(app.sidebar_color)
                 .blend(rgb(WHITE).alpha(0.18))
                 .alpha(0.95))
             .shadow_lg()
             .font_family(".SystemUIFont")
             .text_color(rgb(0xe5e6e8))
-            .text_size(px(12.5));
+            .text_size(px(14.));
         if self.header
             && let Some(id) = self.folder.as_deref()
         {
             return row
                 .h(px(sidebar::HEADER))
                 .px(px(8.))
+                .gap(px(12.))
                 .text_size(px(11.))
                 .child(app.symbol("folder", 10., SECONDARY))
                 .child(sidebar::title(app.model.folder_title(id)));
         }
-        row.h(px(sidebar::HEIGHT))
-            .pl(px(21.))
-            .pr(px(10.))
-            .child(
-                div()
-                    .size(px(32.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(app.icon(&session.agent_id, 18.)),
-            )
+        row.h(px(app.row_height(window)))
+            .pr(px(12.))
+            .child(card::icon_column(
+                nested,
+                app.icon(&session.agent_id, 20.),
+                None,
+            ))
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(2.))
+                    .gap(px(4.))
                     .child(
                         div()
                             .flex()
@@ -97,7 +98,7 @@ impl Render for Source {
                             .child(sidebar::title(&session.title)),
                     )
                     .when(app.prefs.show_details, |el| {
-                        el.child(app.directory(session, true))
+                        el.child(app.card_directory(session, true))
                     }),
             )
     }
@@ -132,7 +133,12 @@ fn member_at(y: f32, heights: impl ExactSizeIterator<Item = f32>) -> Option<usiz
 }
 
 impl Simul {
-    fn drop_target(&self, source: &Source, position: Point<Pixels>) -> Option<Target> {
+    fn drop_target(
+        &self,
+        source: &Source,
+        position: Point<Pixels>,
+        window: &Window,
+    ) -> Option<Target> {
         let cards = &self.ui.cards;
         if !cards.bounds().contains(&position) {
             return None;
@@ -153,7 +159,9 @@ impl Simul {
             return None;
         }
         let mut over = 0;
-        while over + 1 < groups.len() && y > cards.bounds_for_item(over)?.bottom() + px(3.) {
+        while over + 1 < groups.len()
+            && y > cards.bounds_for_item(over)?.bottom() + px(sidebar::GAP / 2.)
+        {
             over += 1;
         }
         let bounds = cards.bounds_for_item(over)?;
@@ -166,9 +174,12 @@ impl Simul {
             if y < frame.top() || y > frame.bottom() {
                 return Some(Target::Leave(original[0].id.clone(), y < frame.top()));
             }
+            let height = self.row_height(window);
             let index = member_at(
                 f32::from(y - frame.top()),
-                original.iter().map(|session| self.card_height(&session.id)),
+                original
+                    .iter()
+                    .map(|session| self.card_height(&session.id, height)),
             )?;
             let at = original[index];
             let start = original.iter().position(|s| s.id == source.id)?;
@@ -189,7 +200,7 @@ impl Simul {
                 return Some(
                     hint.top_0()
                         .bottom_0()
-                        .rounded(px(8.))
+                        .rounded(px(sidebar::RADIUS))
                         .border(px(1.5))
                         .border_color(accent)
                         .into_any_element(),
@@ -204,11 +215,12 @@ impl Simul {
             _ => return None,
         };
         let line = hint.h(px(2.)).rounded_full().bg(accent);
+        let offset = sidebar::GAP / 2. + 1.;
         Some(
             if above {
-                line.top(px(-4.))
+                line.top(px(-offset))
             } else {
-                line.bottom(px(-4.))
+                line.bottom(px(-offset))
             }
             .into_any_element(),
         )
@@ -217,7 +229,7 @@ impl Simul {
 
 pub(super) fn drop_area(cards: Stateful<Div>, cx: &mut Context<Simul>) -> Stateful<Div> {
     cards
-        .on_drag_move(cx.listener(|s, e: &DragMoveEvent<Source>, _, cx| {
+        .on_drag_move(cx.listener(|s, e: &DragMoveEvent<Source>, window, cx| {
             let position = e.event.position;
             if e.bounds.contains(&position) {
                 let scroll = &s.ui.cards;
@@ -233,7 +245,7 @@ pub(super) fn drop_area(cards: Stateful<Div>, cx: &mut Context<Simul>) -> Statef
                     cx.notify();
                 }
             }
-            let target = s.drop_target(e.drag(cx), position);
+            let target = s.drop_target(e.drag(cx), position, window);
             if s.ui.drop_target != target {
                 s.ui.drop_target = target;
                 cx.notify();
@@ -242,7 +254,7 @@ pub(super) fn drop_area(cards: Stateful<Div>, cx: &mut Context<Simul>) -> Statef
         .on_drop(cx.listener(|s, source: &Source, window, cx| {
             // A cancelled drag never changes the model or the saved order.
             s.ui.drop_target = None;
-            let Some(target) = s.drop_target(source, window.mouse_position()) else {
+            let Some(target) = s.drop_target(source, window.mouse_position(), window) else {
                 return;
             };
             let id = source.id.clone();
@@ -261,15 +273,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn inline_questions_move_the_drop_targets_below_them() {
-        let heights = [sidebar::HEIGHT + 20., sidebar::HEIGHT, sidebar::HEIGHT];
-        let second = sidebar::HEADER + heights[0] + sidebar::GAP;
-        assert_eq!(member_at(second - 8., heights.into_iter()), Some(0));
-        assert_eq!(member_at(second + 3., heights.into_iter()), Some(1));
-        assert_eq!(
-            member_at(second + heights[1] + 8., heights.into_iter()),
-            Some(2)
-        );
+    fn inline_questions_move_the_drop_targets_in_both_row_sizes() {
+        for height in [
+            sidebar::row_height(904., true),
+            sidebar::row_height(520., false),
+        ] {
+            let heights = [height + sidebar::NOTICE_HEIGHT, height, height];
+            let second = sidebar::HEADER + heights[0] + sidebar::GAP;
+            let third = second + height + sidebar::GAP;
+            assert_eq!(member_at(second - 8., heights.into_iter()), Some(0));
+            assert_eq!(member_at(second, heights.into_iter()), Some(1));
+            assert_eq!(member_at(third - 1., heights.into_iter()), Some(1));
+            assert_eq!(member_at(third, heights.into_iter()), Some(2));
+        }
     }
 
     #[test]

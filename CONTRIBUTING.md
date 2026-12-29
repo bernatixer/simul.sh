@@ -33,7 +33,7 @@ is available at the [v0.12.0 tag](https://github.com/bernatixer/simul.sh/tree/v0
   latest in this folder": Claude gets the session's UUID (`--session-id`,
   later `--resume`); Codex's thread is found afterwards and resumed by id, or
   the session starts fresh. OpenCode and shells always start fresh.
-- **Attention.** A badge marks sessions you aren't looking at that finished a
+- **Attention.** Simul highlights sessions you aren't looking at that finished a
   turn, sent a notification, rang the bell, or finished a shell command.
 - **Limits.** Asked of the agents themselves (`claude /usage` in safe mode,
   `codex app-server`); nothing shown for token-priced plans.

@@ -10,6 +10,22 @@ section renamed to `## [X.Y.Z] - YYYY-MM-DD` and uses it as the release notes.
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-29
+
+### Changed
+- Session cards grow taller with the window. Titles and paths sit closer
+  to the agent logo, with the keyboard shortcut below it. The selected
+  card is light gray and folders are dark gray.
+- Timers show `<1m` for the first minute, then whole minutes or hours.
+- Unread replies have a blue title and a blue outline around the agent
+  logo in place of the small dot.
+- Removed Copy Folder Path and Show in Finder from the session menu.
+  Rename and Sleep now sit together.
+
+### Fixed
+- Fixed a duplicate Claude notification that could appear after you read
+  a reply and switched sessions, especially if the reply ended in a question.
+
 ## [0.15.0] - 2026-12-26
 
 ### Added
@@ -381,7 +397,8 @@ First version, built and run locally.
   the terminal's background color.
 - Session metadata stored as versioned JSON with a backup copy.
 
-[Unreleased]: https://github.com/bernatixer/simul.sh/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/bernatixer/simul.sh/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/bernatixer/simul.sh/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/bernatixer/simul.sh/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/bernatixer/simul.sh/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/bernatixer/simul.sh/compare/v0.12.0...v0.13.1

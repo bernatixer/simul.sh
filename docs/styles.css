@@ -130,8 +130,9 @@ main > *, .nav, .footer { max-width: var(--max); margin-left: auto; margin-right
 }
 .session:hover { background: rgba(255, 255, 255, 0.08); }
 .session.is-selected { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.18); }
-.session.is-unread { background: rgba(10, 132, 255, 0.10); border-color: rgba(10, 132, 255, 0.35); }
-.session:is(.is-unread, .is-selected) .s-title { font-weight: 600; }
+.session:is(.is-unread, .is-selected, .is-waiting) .s-title { font-weight: 600; }
+.session.is-unread .s-title { color: #80bfff; }
+.session.is-waiting .s-status { color: #ffd392; }
 .session:focus-visible { outline-color: var(--mac-accent); outline-offset: 1px; }
 
 .slot { font-size: 9px; font-weight: 700; color: #a7a8ac; font-variant-numeric: tabular-nums; }
@@ -148,6 +149,7 @@ main > *, .nav, .footer { max-width: var(--max); margin-left: auto; margin-right
   color: rgba(255, 255, 255, 0.55);
 }
 .is-selected .tile { background: rgba(255, 255, 255, 0.10); }
+.is-unread .tile { background: rgba(128, 191, 255, 0.18); box-shadow: inset 0 0 0 1.75px #80bfff; }
 .tile img { position: relative; z-index: 1; }
 /* Working: a streak of accent light circles the tile. */
 .tile.is-working { overflow: hidden; }
@@ -161,16 +163,6 @@ main > *, .nav, .footer { max-width: var(--max); margin-left: auto; margin-right
   background: #34363c; box-shadow: inset 0 0 0 1px rgba(10, 132, 255, 0.28);
 }
 @keyframes orbit { to { transform: rotate(1turn); } }
-
-.badge {
-  position: absolute; top: -3px; right: -3px; z-index: 2;
-  width: 9px; height: 9px; border-radius: 50%;
-  background: var(--mac-accent);
-  box-shadow: 0 0 4px rgba(10, 132, 255, 0.6);
-  transform: scale(0);
-  transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-.is-unread .badge { transform: scale(1); }
 
 .folder { display: flex; flex-direction: column; gap: 4px; padding: 3px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; }
 .folder-head { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; font-size: 11px; font-weight: 500; color: #aaaeb5; }

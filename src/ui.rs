@@ -1,3 +1,4 @@
+mod card;
 mod drag;
 mod footer;
 mod graphics;

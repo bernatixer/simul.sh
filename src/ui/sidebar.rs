@@ -2,9 +2,21 @@ use super::*;
 use gpui::{ClickEvent, Div};
 use simul::model::Session;
 
-pub(super) const HEADER: f32 = 31.;
-pub(super) const GAP: f32 = 5.;
-pub(super) const HEIGHT: f32 = 57.;
+pub(super) const HEADER: f32 = 36.;
+pub(super) const GAP: f32 = 8.;
+pub(super) const INSET: f32 = 6.;
+pub(super) const NOTICE_HEIGHT: f32 = 24.;
+pub(super) const RADIUS: f32 = 14.;
+
+// Keep card positions stable when sessions start, finish or go to sleep.
+pub(super) fn row_height(window_height: f32, details: bool) -> f32 {
+    let height = (window_height * 0.1).round().clamp(60., 78.);
+    if details {
+        height
+    } else {
+        (height - 20.).max(52.)
+    }
+}
 
 // A folder with one awake session looks and behaves like a single card.
 pub(super) fn groups<'a>(order: &'a [&'a Session]) -> impl Iterator<Item = &'a [&'a Session]> {
@@ -14,6 +26,7 @@ pub(super) fn groups<'a>(order: &'a [&'a Session]) -> impl Iterator<Item = &'a [
 impl Simul {
     pub(crate) fn sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let toolbar = self.toolbar(window, cx);
+        let height = self.row_height(window);
         let mut cards = div()
             .id("cards")
             .flex()
@@ -22,9 +35,9 @@ impl Simul {
             .min_h_0()
             .overflow_y_scroll()
             .track_scroll(&self.ui.cards)
-            .gap(px(6.))
+            .gap(px(GAP))
             .px(px(8.))
-            .pt(px(2.))
+            .pt(px(5.))
             .pb(px(8.));
         let order = self.model.sidebar_order();
         if order.is_empty() {
@@ -43,12 +56,12 @@ impl Simul {
                 && let Some(id) = &sessions[0].folder_id
             {
                 let collapsed = self.model.collapsed.contains(id);
-                cards = cards.child(self.folder(id, sessions, next_slot, collapsed, cx));
+                cards = cards.child(self.folder(id, sessions, next_slot, collapsed, height, cx));
                 if !collapsed {
                     next_slot += sessions.len();
                 }
             } else {
-                cards = cards.child(self.card(sessions[0], next_slot, None, cx));
+                cards = cards.child(self.card(sessions[0], next_slot, None, height, cx));
                 next_slot += 1;
             }
         }
@@ -91,6 +104,7 @@ impl Simul {
         sessions: &[&Session],
         slot: usize,
         collapsed: bool,
+        height: f32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let title = self.model.folder_title(id);
@@ -102,7 +116,7 @@ impl Simul {
         };
         let waiting = counts.waiting;
         let urgent = collapsed && waiting > 0;
-        let color = if urgent { status::AMBER } else { 0xb6bac1 };
+        let color = if urgent { status::AMBER } else { 0xd3d5da };
         let mut header = div()
             .id(format!("folder-{id}"))
             .role(Role::Button)
@@ -113,13 +127,13 @@ impl Simul {
             .items_center()
             .w_full()
             .h(px(HEADER))
-            .gap(px(5.))
-            .px(px(10.))
+            .gap(px(6.))
+            .px(px(14.))
             .text_color(rgb(color))
-            .text_size(px(11.5))
+            .text_size(px(12.))
             .line_height(px(14.))
-            .font_weight(FontWeight::MEDIUM)
-            .rounded(px(9.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .rounded(px(12.))
             .hover(|style| style.bg(rgb(WHITE).alpha(0.04)))
             .child(self.symbol(
                 if collapsed {
@@ -130,7 +144,7 @@ impl Simul {
                 8.,
                 SECONDARY,
             ))
-            .child(self.symbol("folder", 12., SECONDARY));
+            .child(self.symbol("folder", 13., SECONDARY));
         if let Some(field) = editing {
             header = header.child(field);
         } else {
@@ -179,8 +193,8 @@ impl Simul {
             .flex()
             .flex_col()
             .flex_none()
-            .rounded(px(11.))
-            .bg(rgb(self.sidebar_color).blend(rgb(0).alpha(0.115)))
+            .rounded(px(16.))
+            .bg(rgb(0).alpha(0.115))
             .child(header)
             .when(!collapsed, |el| {
                 el.child(
@@ -188,13 +202,13 @@ impl Simul {
                         .flex()
                         .flex_col()
                         .gap(px(GAP))
-                        .px(px(GAP))
-                        .pb(px(GAP))
+                        .px(px(INSET))
+                        .pb(px(INSET))
                         .children(
                             sessions
                                 .iter()
                                 .enumerate()
-                                .map(|(i, s)| self.card(s, slot + i, Some(id), cx)),
+                                .map(|(i, s)| self.card(s, slot + i, Some(id), height, cx)),
                         ),
                 )
             })
@@ -202,7 +216,14 @@ impl Simul {
             .into_any_element()
     }
 
-    pub(super) fn card_height(&self, id: &str) -> f32 {
+    pub(super) fn row_height(&self, window: &Window) -> f32 {
+        row_height(
+            f32::from(window.viewport_size().height),
+            self.prefs.show_details,
+        )
+    }
+
+    pub(super) fn card_height(&self, id: &str, height: f32) -> f32 {
         if self
             .activity
             .cards
@@ -210,164 +231,10 @@ impl Simul {
             .and_then(|c| c.notice())
             .is_some()
         {
-            HEIGHT + 20.
+            height + NOTICE_HEIGHT
         } else {
-            HEIGHT
+            height
         }
-    }
-
-    fn card(
-        &self,
-        session: &Session,
-        slot: usize,
-        folder: Option<&str>,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let id = &session.id;
-        let selected = !self.is_draft() && self.model.selected.as_ref() == Some(id);
-        let notice = self.activity.cards.get(id).and_then(|card| card.notice());
-        let waiting = notice.is_some_and(|n| n.waiting());
-        let unread = !waiting && self.attention.contains(id);
-        let since = self.working.get(id).filter(|_| !waiting);
-        let fill =
-            rgb(self.sidebar_color).blend(rgb(WHITE).alpha(if selected { 0.13 } else { 0.035 }));
-        let radius = px(if folder.is_some() { 8. } else { 10. });
-        let tile = div()
-            .size(px(32.))
-            .flex_none()
-            .relative()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(self.icon(&session.agent_id, 18.))
-            .when(
-                since.is_some() || (!waiting && self.is_launching(id)),
-                |el| el.child(graphics::working_border(self.accent, cx.reduce_motion())),
-            )
-            .when(unread, |el| {
-                el.child(self.badge().absolute().top(px(-3.)).right(px(-3.)))
-            });
-        let editing = self.rename_field(id, false, cx);
-        let renaming = editing.is_some();
-        let secondary = if selected { 0xc5c9d0 } else { SECONDARY };
-        let heading = div()
-            .flex()
-            .items_center()
-            .w_full()
-            .gap(px(4.))
-            .text_size(px(12.75))
-            .line_height(px(17.))
-            .text_color(rgb(if selected { WHITE } else { 0xe4e5e8 }))
-            .font_weight(if selected || unread || waiting {
-                FontWeight::SEMIBOLD
-            } else {
-                FontWeight::MEDIUM
-            })
-            .child(editing.unwrap_or_else(|| title(&session.title).into_any_element()))
-            .children(since.map(|since| {
-                let seconds = since.elapsed().as_secs();
-                let text = if seconds < 60 {
-                    format!("{seconds}s")
-                } else {
-                    footer::age(seconds as f64)
-                };
-                div()
-                    .flex_none()
-                    .text_size(px(10.5))
-                    .font_weight(FontWeight::NORMAL)
-                    .text_color(rgb(secondary))
-                    .child(text)
-            }));
-        let mut badges = self.badges(id, self.counts(&[session]), selected);
-        let under_time = since.is_some() && self.prefs.show_details;
-        let labels = div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w_0()
-            .gap(px(1.))
-            .child(heading)
-            .when(self.prefs.show_details, |labels| {
-                labels.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .w_full()
-                        .gap(px(4.))
-                        .child(self.directory(session, selected).flex_1().min_w_0())
-                        .when(under_time, |line| line.children(badges.take())),
-                )
-            });
-        let content = div()
-            .flex()
-            .items_center()
-            .w_full()
-            .gap(px(8.))
-            .h(px(36.))
-            .child(
-                div()
-                    .w(px(6.))
-                    .flex_none()
-                    .text_size(px(9.5))
-                    .line_height(px(12.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(rgb(secondary))
-                    .when(slot <= 9, |n| n.child(slot.to_string())),
-            )
-            .child(tile)
-            .child(labels)
-            .children(badges);
-        let name = notice.map_or_else(
-            || session.title.clone(),
-            |n| format!("{}, {}", session.title, n.text()),
-        );
-        let row = div()
-            .id(id.clone())
-            .role(Role::Button)
-            .aria_label(name)
-            .aria_selected(selected)
-            .relative()
-            .flex()
-            .flex_col()
-            .justify_center()
-            .flex_none()
-            .w_full()
-            .h(px(self.card_height(id)))
-            .px(px(if folder.is_some() { 8. } else { 13. }))
-            .rounded(radius)
-            .bg(fill)
-            .hover(move |style| style.bg(fill.blend(rgb(WHITE).alpha(0.04))))
-            .when(selected, |row| {
-                row.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .rounded(radius)
-                        .border_1()
-                        .border_color(rgb(WHITE).alpha(0.09)),
-                )
-            })
-            .child(content)
-            .children(notice.map(|n| self.notice_row(id, n)))
-            .children(self.drop_hint(id, folder.is_some(), cx));
-        if renaming {
-            return row.into_any_element();
-        }
-        let selected_id = id.clone();
-        menu::context(row, id, false, cx)
-            .tooltip(tip(format!("Started in {}", session.working_directory)))
-            .on_drag(drag::Source::session(session, folder, cx), drag::preview)
-            .on_click(cx.listener(move |s, e: &ClickEvent, w, cx| {
-                cx.stop_propagation();
-                let action =
-                    if e.click_count() == 2 && s.model.selected.as_ref() == Some(&selected_id) {
-                        Action::Rename(selected_id.clone())
-                    } else {
-                        Action::Select(selected_id.clone())
-                    };
-                s.action(action, w, cx);
-            }))
-            .into_any_element()
     }
 
     pub(super) fn directory(&self, session: &Session, selected: bool) -> Div {
@@ -429,6 +296,16 @@ pub(super) fn title(text: &str) -> Div {
 mod tests {
     use super::*;
     use simul::model::Model;
+
+    #[test]
+    fn cards_use_extra_height_in_tall_windows() {
+        assert_eq!(row_height(520., true), 60.);
+        assert_eq!(row_height(705., true), 71.);
+        assert_eq!(row_height(904., true), 78.);
+        assert_eq!(row_height(1400., true), 78.);
+        assert_eq!(row_height(520., false), 52.);
+        assert_eq!(row_height(904., false), 58.);
+    }
 
     #[test]
     fn sleeping_members_leave_single_cards_without_changing_folder_membership() {

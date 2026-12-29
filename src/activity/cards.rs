@@ -121,7 +121,8 @@ impl Simul {
                                 card.report = report;
                                 if !was_waiting && card.waiting() {
                                     let message = card.notice().map(|n| n.text().to_owned());
-                                    s.flag_attention(&key, message, false, cx);
+                                    let finished = !codex && !feed.has_tool_question();
+                                    s.flag_attention(&key, message, finished, cx);
                                 }
                                 s.changed(cx);
                             }

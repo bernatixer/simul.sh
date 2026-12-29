@@ -61,7 +61,6 @@ impl Assets {
             "chevron.up",
             "archivebox",
             "character.cursor.ibeam",
-            "doc.on.doc",
             "tray.and.arrow.up",
             "moon.zzz",
             "sun.max",

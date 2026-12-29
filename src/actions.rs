@@ -26,8 +26,6 @@ pub enum Action {
     Select(String),
     Rename(String),
     RenameFolder(String),
-    CopyPath(String),
-    Reveal(String),
     Sleep(String),
     Archive(String),
     Delete(String),
@@ -183,7 +181,6 @@ impl Simul {
 
     pub(crate) fn action(&mut self, action: Action, w: &mut Window, cx: &mut Context<Self>) {
         use Action::*;
-        let copy_path = matches!(&action, CopyPath(_));
         let mut save = false;
         let mut focus = false;
         if self.rename.is_some() && !matches!(&action, CancelRename | FinishRename | Reorder(..)) {
@@ -255,11 +252,6 @@ impl Simul {
             CancelRename => {
                 self.rename = None;
                 focus = true;
-            }
-            CopyPath(id) | Reveal(id) => {
-                if let Some(s) = self.model.get(&id) {
-                    mac::file(&s.working_directory, copy_path);
-                }
             }
             Delete(id) => {
                 if self.model.get(&id).is_some() {

@@ -39,6 +39,22 @@ fn codex_only_clears_the_question_that_was_answered() {
 }
 
 #[test]
+fn claude_distinguishes_a_tool_prompt_from_a_question_at_the_end_of_a_reply() {
+    let mut feed = Feed::default();
+    feed.claude_event(&json!({"type":"assistant","message":{"content":[
+        {"type":"tool_use","id":"ask","name":"AskUserQuestion","input":{"questions":[{"question":"Deploy?"}]}}
+    ]}}));
+    assert!(feed.has_tool_question());
+    feed.claude_event(
+        &json!({"type":"assistant","message":{"stop_reason":"end_turn","content":[
+            {"type":"text","text":"Run the tests?"}
+        ]}}),
+    );
+    assert!(!feed.has_tool_question());
+    assert_eq!(feed.report.notice.unwrap().text(), "Run the tests?");
+}
+
+#[test]
 fn claude_switches_from_tool_to_background_id_without_double_counting() {
     let mut feed = Feed::default();
     feed.claude_event(&json!({"type":"assistant","message":{"content":[
