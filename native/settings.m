@@ -180,7 +180,7 @@ static void hint(NSView *view, NSString *text, CGFloat y) {
     self.updates = tabs.tabViewItems.lastObject;
     addUpdateControls(updates);
     hint(updates,@"Simul checks GitHub once a day. New versions appear at the bottom of the sidebar.",130);
-    hint(updates,@"Quit Simul before installing an update. Quitting stops all running sessions.",76);
+    hint(updates,@"Download the update, then choose Restart now. Restarting stops running sessions.",76);
     window.contentViewController = tabs;
     [window setContentSize:NSMakeSize(520,380)];
     [window center];

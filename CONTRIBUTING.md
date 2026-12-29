@@ -16,6 +16,9 @@ is available at the [v0.12.0 tag](https://github.com/bernatixer/simul.sh/tree/v0
   [latest release endpoint](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
   skips prereleases, which would hide every 0.x build from `scripts/release.sh`.
   Checks use the bundle version and accept published `vX.Y.Z` tags.
+- `native/installer.m` connects the sidebar and Settings to Sparkle. Only
+  packaged builds link the framework. Simul starts the download on click
+  and waits for **Restart now** before asking macOS to quit and relaunch.
 - `model.rs` owns the session list and its order. `store.rs` reads and
   writes the same versioned JSON as 0.12.0. It holds a lock on the data
   folder and checks the previous contents before replacing the file.
@@ -61,6 +64,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 scripts/build-app.sh
 python3 -B scripts/test-app.py
+python3 -B scripts/test-updater.py
 ```
 
 The Python checks open a separate process with a private temporary directory,
@@ -68,6 +72,10 @@ test CLIs and a restricted PATH. They check ownership before signaling the
 process. The Rust driver in `src/dev.rs` requires `SIMUL_TEST_MODE=1`,
 `SIMUL_DEV_HOOKS=1` and an absolute `SIMUL_DATA_DIR`. Test mode skips the
 login probe, provider usage checks and conversation discovery.
+
+The updater test serves local updates for a disposable AppKit app.
+It uses Swift and CryptoKit to generate a temporary key. It checks
+restart cancellation, relaunch and rejection of modified feeds and ZIPs.
 
 To compare against 0.12.0, unpack that release into a separate directory.
 The benchmark runs each app with zero, one, five and ten shells. It checks
@@ -78,6 +86,20 @@ ditto -x -k Build/Simul-0.12.0.zip Build/Swift-0.12.0
 python3 -B scripts/benchmark.py Build/Swift-0.12.0/Simul.app Build/Simul.app --rounds 4
 ```
 
+## Signing updates
+
 Update the package version in `Cargo.toml` and `Cargo.lock` together before a
 release. The bundle version comes from Cargo. The release script checks it
 against the requested tag.
+
+`scripts/sparkle.sh` downloads the pinned Sparkle distribution into
+`Build/` and checks its SHA-256 digest. The release script checks the
+public key for the `sh.simul.app` Keychain account against `SUPublicEDKey`
+in `Support/Info.plist`. Sparkle’s `generate_appcast` signs the ZIP and
+`appcast.xml` together. Approve the Keychain prompt on the release Mac
+if asked. A dry run signs both files locally without publishing.
+
+Keep the same signing key across releases. A new release Mac needs the
+existing key. See [Sparkle’s signing instructions](https://sparkle-project.org/documentation/).
+The app itself still uses ad hoc code signing. Versions through 0.15.1
+need one manual update to a build that includes Sparkle.

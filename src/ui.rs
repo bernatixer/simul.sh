@@ -21,6 +21,7 @@ const WHITE: u32 = 0xffffff;
 
 #[derive(Default)]
 pub(crate) struct UiState {
+    pub(crate) update_status: String,
     menu: Option<menu::Menu>,
     archive: bool,
     hovered_limit: Option<String>,
@@ -137,7 +138,7 @@ impl Simul {
                 bar.when_some(self.available_update.as_ref(), |bar, version| {
                     bar.child(button(
                         "arrow.up.circle.fill",
-                        &format!("Simul {version} is available"),
+                        &self.update_help(version),
                         Action::Updates,
                     ))
                 })

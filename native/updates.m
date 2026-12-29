@@ -1,4 +1,5 @@
 #import "mac.h"
+#import "installer.h"
 
 static BOOL validVersion(NSString *version) {
     if (![version isKindOfClass:NSString.class] || version.length > 32) return NO;
@@ -44,6 +45,8 @@ static NSString *versionForResponse(NSInteger code, NSData *data, NSString *cach
 @property (weak) NSTextField *status;
 @property (weak) NSButton *checkButton;
 @property (weak) NSButton *releaseButton;
+@property (weak) NSButton *installButton;
+@property SimulInstaller *installer;
 @end
 
 @implementation SimulUpdates
@@ -52,6 +55,11 @@ static NSString *versionForResponse(NSInteger code, NSData *data, NSString *cach
     if (!self) return nil;
     _installed = version;
     _isolated = isolated;
+    if (!isolated && validVersion(version)) {
+        _installer = makeInstaller();
+        __weak SimulUpdates *weakSelf = self;
+        _installer.changed = ^{ [weakSelf installationChanged]; };
+    }
     id saved = preference(@"updates.release");
     if ([saved isKindOfClass:NSDictionary.class] && validVersion(saved[@"version"]) &&
         [saved[@"checked"] isKindOfClass:NSDate.class] && [saved[@"etag"] isKindOfClass:NSString.class])
@@ -61,10 +69,13 @@ static NSString *versionForResponse(NSInteger code, NSData *data, NSString *cach
     return self;
 }
 
+- (BOOL)installing { return self.installer.status && !self.installer.failure; }
+
 - (void)schedule {
     [self.timer invalidate];
     self.timer = nil;
-    if (self.isolated || !self.installed || self.checking || ![preference(@"updates.automatic") ?: @YES boolValue]) return;
+    if (self.isolated || !self.installed || self.checking || self.installing ||
+        ![preference(@"updates.automatic") ?: @YES boolValue]) return;
     NSDate *last = self.lastCheck[@"checked"];
     NSTimeInterval age = last ? -last.timeIntervalSinceNow : -1;
     NSTimeInterval day = 24 * 3600;
@@ -80,8 +91,13 @@ static NSString *versionForResponse(NSInteger code, NSData *data, NSString *cach
 
 - (void)refresh {
     NSString *status;
+    NSString *progress = self.installer.status;
     if (!self.installed) status = @"Open Simul.app to check for updates.";
     else if (self.checking) status = @"Checking GitHub for updates…";
+    else if (self.available && self.installer.failure) status = self.installer.failure;
+    else if (self.installer.ready) status = @"Restart Simul to finish updating.";
+    else if ([progress hasSuffix:@"%"]) status = [@"Downloading… " stringByAppendingString:progress];
+    else if (self.installing) status = progress;
     else if (self.failed) status = @"Couldn’t check GitHub for updates. Try again later.";
     else if (self.available) status = [NSString stringWithFormat:@"Simul %@ is available.", self.available];
     else if (self.lastCheck) {
@@ -89,19 +105,47 @@ static NSString *versionForResponse(NSInteger code, NSData *data, NSString *cach
             dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterShortStyle];
         status = [NSString stringWithFormat:@"Up to date as of %@.", date];
     } else status = @"Check GitHub for a newer version of Simul.";
-    self.status.stringValue = status;
-    self.checkButton.enabled = self.installed && !self.checking;
-    self.releaseButton.hidden = !self.available;
+    if (![self.status.stringValue isEqual:status]) {
+        self.status.stringValue = status;
+        self.status.toolTip = status;
+    }
+    BOOL check = self.installed && !self.checking && !self.installing;
+    BOOL hide = !self.available || !self.installer;
+    BOOL enabled = self.installer.ready || !self.installing;
+    NSString *title = self.installer.ready ? @"Restart now" : (self.installer.failure ? @"Retry update" : @"Download");
+    if (self.checkButton.enabled != check) self.checkButton.enabled = check;
+    if (self.releaseButton.hidden != !self.available) self.releaseButton.hidden = !self.available;
+    if (self.installButton.hidden != hide) self.installButton.hidden = hide;
+    if (self.installButton.enabled != enabled) self.installButton.enabled = enabled;
+    if (![self.installButton.title isEqual:title]) self.installButton.title = title;
+}
+
+- (void)installationChanged {
+    sendCommand(@"update-status", self.installer.status);
+    [self refresh];
+    if (self.timer || self.installer.failure) [self schedule];
+}
+
+- (void)install:(id)sender {
+    (void)sender;
+    if (!self.available || !self.installer) return;
+    if (self.installer.ready) [self.installer restart];
+    else if (!self.installing) [self.installer downloadVersion:self.available];
 }
 
 - (void)didCheck:(NSString *)latest etag:(NSString *)etag {
     self.checking = NO;
+    if (self.installing) {
+        [self refresh];
+        return;
+    }
     self.failed = !latest;
     if (latest) {
         self.lastCheck = @{@"version":latest, @"checked":NSDate.date, @"etag":etag ?: @""};
         setPreference(@"updates.release", self.lastCheck);
         NSString *version = updateVersion(self.installed, latest);
         if (version != self.available && ![version isEqual:self.available]) {
+            [self.installer clearFailure];
             self.available = version;
             sendCommand(@"update-available", version);
         }
@@ -112,7 +156,7 @@ static NSString *versionForResponse(NSInteger code, NSData *data, NSString *cach
 
 - (void)check:(id)sender {
     (void)sender;
-    if (self.checking || !self.installed) return;
+    if (self.checking || !self.installed || self.installing) return;
     [self.timer invalidate];
     self.timer = nil;
     self.checking = YES;
@@ -164,6 +208,14 @@ void checkForUpdates(void) {
     [updates check:nil];
 }
 
+void installUpdate(void) {
+    if (!updates.installer) showUpdates();
+    else [updates install:nil];
+}
+
+BOOL restartingForUpdate(void) { return updates.installer.restarting; }
+void updateRestartCancelled(void) { [updates.installer restartCancelled]; }
+
 void addUpdateControls(NSView *view) {
     NSImageView *icon = [NSImageView imageViewWithImage:NSApp.applicationIconImage];
     icon.frame = NSMakeRect(21,289,64,64);
@@ -181,8 +233,12 @@ void addUpdateControls(NSView *view) {
     check.frame = NSMakeRect(94,248,112,30);
     [view addSubview:check];
     updates.checkButton = check;
-    NSButton *release = [NSButton buttonWithTitle:@"View Release on GitHub…" target:updates action:@selector(openRelease:)];
-    release.frame = NSMakeRect(210,248,205,30);
+    NSButton *install = [NSButton buttonWithTitle:@"Download" target:updates action:@selector(install:)];
+    install.frame = NSMakeRect(210,248,120,30);
+    [view addSubview:install];
+    updates.installButton = install;
+    NSButton *release = [NSButton buttonWithTitle:@"View on GitHub…" target:updates action:@selector(openRelease:)];
+    release.frame = NSMakeRect(334,248,150,30);
     [view addSubview:release];
     updates.releaseButton = release;
     NSButton *automatic = [NSButton checkboxWithTitle:@"Automatically check for updates"

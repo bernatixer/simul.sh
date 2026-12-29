@@ -202,7 +202,7 @@ impl Simul {
                 mac::set_bool("sidebar.limitsCollapsed", self.prefs.limits_collapsed);
             }
             Settings => mac::settings(),
-            Updates => mac::updates(),
+            Updates => mac::install_update(),
             New(folder) => {
                 self.ui.close_all();
                 self.new_draft(folder, w, cx);
@@ -313,6 +313,14 @@ impl Simul {
                 let version = (!value.is_empty()).then_some(value);
                 if self.available_update != version {
                     self.available_update = version;
+                    self.ui.update_status.clear();
+                    cx.notify();
+                }
+                return;
+            }
+            "update-status" => {
+                if self.ui.update_status != value {
+                    self.ui.update_status = value;
                     cx.notify();
                 }
                 return;

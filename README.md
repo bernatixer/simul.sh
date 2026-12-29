@@ -22,6 +22,7 @@ everything it does; [CHANGELOG.md](CHANGELOG.md) what changed when.
 ## Building
 
 Simul uses Rust and GPUI. It links Ghostty 1.4.0 directly.
+The first app build downloads and verifies Sparkle for in-app updates.
 Install Apple's Command Line Tools and [rustup](https://rustup.rs/).
 `rust-toolchain.toml` selects Rust 1.100.1 in this checkout. Ghostty needs
 Zig 0.17.0. You can build the app without Xcode or Swift.
@@ -44,7 +45,7 @@ open -n --env SIMUL_DATA_DIR="$HOME/.simul-rust-preview" "$PWD/Build/Simul.app"
 ```
 
 The preview keeps sessions in that folder and settings in memory. It disables
-automatic update checks, macOS notifications and the menu bar item.
+automatic update checks, installation, macOS notifications and the menu bar item.
 Agents still use your CLI logins.
 Installing over the running app ends its sessions.
 
@@ -59,6 +60,8 @@ distributed build.
 
 [GPUI](https://github.com/zed-industries/gpui) is licensed under Apache 2.0.
 The app includes its license and a list of the Rust packages in the Mac build.
+
+The app includes [Sparkle](https://sparkle-project.org/) and its license.
 
 Claude, Codex/OpenAI and OpenCode names and logos are trademarks of their
 respective owners, used only to show which agent a session runs. Simul is not

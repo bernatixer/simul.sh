@@ -17,6 +17,8 @@ if [ ! -f "$GHOSTTY/lib/libghostty.a" ]; then
 fi
 cmp Vendor/Ghostty/include/ghostty.h "$GHOSTTY/include/ghostty.h"
 export MACOSX_DEPLOYMENT_TARGET=14.0
+SIMUL_SPARKLE_DIR="$(scripts/sparkle.sh)"
+export SIMUL_SPARKLE_DIR
 cargo build --locked --release
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd -P)"
@@ -26,7 +28,9 @@ trap 'rm -rf "$STAGE"' EXIT
 BUNDLE="$STAGE/Simul.app"
 CONTENTS="$BUNDLE/Contents"
 RESOURCES="$CONTENTS/Resources"
-mkdir -p "$CONTENTS/MacOS" "$RESOURCES/share"
+mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Frameworks" "$RESOURCES/share"
+ditto "$SIMUL_SPARKLE_DIR/Sparkle.framework" "$CONTENTS/Frameworks/Sparkle.framework"
+cp "$SIMUL_SPARKLE_DIR/LICENSE" "$RESOURCES/LICENSE-Sparkle"
 cp "${CARGO_TARGET_DIR:-$HERE/target}/release/simul" "$CONTENTS/MacOS/Simul"
 cp Support/Info.plist "$CONTENTS/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$CONTENTS/Info.plist"

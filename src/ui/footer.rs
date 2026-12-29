@@ -8,7 +8,7 @@ const BUTTON_GAP: f32 = 6.;
 fn footer_button(
     id: &'static str,
     icon: AnyElement,
-    label: &'static str,
+    label: impl IntoElement,
     value: String,
 ) -> Stateful<Div> {
     div()
@@ -174,16 +174,32 @@ impl Simul {
         .into_any_element()
     }
 
+    pub(super) fn update_help(&self, version: &str) -> String {
+        match self.ui.update_status.as_str() {
+            _ if self.isolated => "View update details".to_owned(),
+            "" => format!("Download Simul {version}"),
+            "Restart now" => format!("Restart Simul to install {version}"),
+            "Retry update" => "Retry download. See Settings → Updates for details.".to_owned(),
+            value if value.ends_with('%') => format!("Downloading Simul {version} · {value}"),
+            status => status.to_owned(),
+        }
+    }
+
     pub(super) fn update_button(&self, version: &str, cx: &mut Context<Self>) -> AnyElement {
         let accent = rgb(self.accent);
+        let (label, detail) = match self.ui.update_status.as_str() {
+            "" => ("Update available", version),
+            value if value.ends_with('%') => ("Downloading…", value),
+            status => (status, version),
+        };
         footer_button(
             "update",
             self.symbol("arrow.up.circle.fill", 12., self.accent),
-            "Update available",
-            version.to_owned(),
+            label.to_owned(),
+            detail.to_owned(),
         )
-        .aria_label(format!("Simul {version} is available"))
-        .tooltip(tip("View update details"))
+        .aria_label(format!("{label} {detail}"))
+        .tooltip(tip(self.update_help(version)))
         .bg(accent.alpha(0.1))
         .hover(move |style| style.bg(accent.alpha(0.18)))
         .on_click(cx.listener(|s, _, w, cx| s.action(Action::Updates, w, cx)))

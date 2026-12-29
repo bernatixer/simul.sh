@@ -142,15 +142,19 @@ update it in the same change that adds, alters or removes a feature.
 
 ## Updates
 
-- Simul checks GitHub once a day while it’s running. **Update available**
-  appears below Archive with the new version number. Click it to see the
-  details and a link to the release on GitHub. If you hide the sidebar,
-  look for the arrow next to Settings.
+- Simul checks GitHub once a day while it’s running. Click **Update
+  available** below Archive to download the new version. If you hide
+  the sidebar, click the arrow next to Settings.
+- The button shows download progress. Simul verifies the signed release
+  feed and ZIP before unpacking the app. If verification fails, the
+  current app stays in place. See **Settings → Updates** for details.
+- Click **Restart now** to install and reopen Simul. Restarting stops
+  running sessions. Simul asks first if terminals are running or session
+  changes haven’t been saved. Cancel keeps Simul open. If you quit after
+  the update is ready, Sparkle can finish installing it on quit.
 - Choose **Simul → Check for Updates…** to check now. You can turn off
-  automatic checks in **Settings → Updates**. Test copies with a separate
-  data folder only check when you ask.
-- Simul never downloads or installs a new version on its own. Finish your
-  work before replacing the app, since quitting stops running sessions.
+  automatic checks or open the GitHub release in **Settings → Updates**.
+  Copies with a separate data folder can check manually but can’t install.
 
 ## Data
 

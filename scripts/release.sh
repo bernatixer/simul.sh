@@ -4,7 +4,7 @@
 # Needs a clean tree on main and a "## [X.Y.Z] - YYYY-MM-DD" section in
 # CHANGELOG.md (its text becomes the release notes). Builds with that
 # version (build-app.sh runs the idle-CPU smoke check), zips the app, tags
-# vX.Y.Z, pushes the tag and creates a GitHub prerelease with the zip.
+# vX.Y.Z, pushes the tag and publishes the zip and signed Sparkle feed.
 # --dry-run stops after the zip: no tag, push or release.
 #
 # The build is ad-hoc signed, so it runs on this Mac but another Mac's
@@ -40,12 +40,24 @@ NOTES="$(awk -v v="$VERSION" '
 [ -n "$(echo "$NOTES" | tr -d '[:space:]')" ] ||
   die "no \"## [$VERSION] - $(date +%F)\" section in CHANGELOG.md (rename Unreleased to it)"
 
-SIMUL_VERSION="$VERSION" scripts/build-app.sh
+SPARKLE="$(scripts/sparkle.sh)"
+ACCOUNT=sh.simul.app
+PUBLIC_KEY="$("$SPARKLE/bin/generate_keys" --account "$ACCOUNT" -p)"
+[ "$PUBLIC_KEY" = "$(plutil -extract SUPublicEDKey raw -o - Support/Info.plist)" ] ||
+  die "The Sparkle signing key doesn't match Simul's public key."
+
+SIMUL_OUTPUT_DIR="$HERE/Build" SIMUL_VERSION="$VERSION" scripts/build-app.sh
 
 ZIP="$HERE/Build/Simul-$VERSION.zip"
 rm -f "$ZIP"
 ditto -c -k --keepParent "$HERE/Build/Simul.app" "$ZIP"
 echo "release: built $ZIP"
+
+# Each GitHub release carries its own feed, including 0.x prereleases.
+FEED="$HERE/Build/appcast.xml"
+scripts/sign-update.sh "$ZIP" "$FEED" \
+  "https://github.com/bernatixer/simul.sh/releases/download/$TAG" --account "$ACCOUNT"
+echo "release: signed the archive and feed"
 
 if [ -n "$DRY_RUN" ]; then
   echo "release: dry run, stopping before tag, push and GitHub release. Notes:"
@@ -56,5 +68,5 @@ fi
 git tag -a "$TAG" -m "Simul $VERSION"
 git push origin "$TAG"
 PRERELEASE=(); [[ "$VERSION" == 0.* ]] && PRERELEASE=(--prerelease) # pre-1.0
-echo "$NOTES" | gh release create "$TAG" "$ZIP" --title "Simul $VERSION" --notes-file - ${PRERELEASE[@]+"${PRERELEASE[@]}"}
+echo "$NOTES" | gh release create "$TAG" "$ZIP" "$FEED" --title "Simul $VERSION" --notes-file - ${PRERELEASE[@]+"${PRERELEASE[@]}"}
 echo "release: published $TAG"

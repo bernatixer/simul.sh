@@ -84,15 +84,18 @@ static NSApplicationTerminateReply shouldTerminate(id delegate, SEL selector, NS
     if (!liveCount && !unsaved) return NSTerminateNow;
     NSAlert *alert = NSAlert.new;
     alert.alertStyle = NSAlertStyleWarning;
-    alert.messageText = @"Quit Simul?";
+    BOOL restart = restartingForUpdate();
+    alert.messageText = restart ? @"Restart Simul to update?" : @"Quit Simul?";
     NSString *sessions = [NSString stringWithFormat:@"%lu running session%@ will stop. The agents keep their conversations.",
         (unsigned long)liveCount, liveCount == 1 ? @"" : @"s"];
     alert.informativeText = unsaved
         ? [@"Session changes haven't been saved. Quitting will lose those changes.\n" stringByAppendingString:liveCount ? sessions : @""]
         : sessions;
-    [alert addButtonWithTitle:@"Quit"].hasDestructiveAction = YES;
+    [alert addButtonWithTitle:restart ? @"Restart now" : @"Quit"].hasDestructiveAction = YES;
     [alert addButtonWithTitle:@"Cancel"];
-    return [alert runModal] == NSAlertFirstButtonReturn ? NSTerminateNow : NSTerminateCancel;
+    if ([alert runModal] == NSAlertFirstButtonReturn) return NSTerminateNow;
+    if (restart) updateRestartCancelled();
+    return NSTerminateCancel;
 }
 
 void mac_quit(void) {

@@ -4,11 +4,52 @@
 
 static NSMutableDictionary *preferences;
 static NSString *available;
+static NSString *progress;
 static int changes;
+static int downloads, restarts;
+
+// No network, Keychain or real application lifecycle in the button tests.
+@interface SimulInstaller ()
+@property NSString *status, *failure;
+@property BOOL ready, restarting;
+@end
+@implementation SimulInstaller
+- (void)clearFailure {
+    self.failure = nil;
+    self.status = nil;
+}
+- (void)downloadVersion:(NSString *)version {
+    assert([version isEqual:available]);
+    downloads++;
+    self.failure = nil;
+    self.status = @"Downloading…";
+    self.changed();
+}
+- (void)restart {
+    restarts++;
+    self.ready = NO;
+    self.restarting = YES;
+    self.status = @"Restarting…";
+    self.changed();
+}
+- (void)restartCancelled {
+    self.ready = YES;
+    self.restarting = NO;
+    self.status = @"Restart now";
+    self.changed();
+}
+@end
+
+SimulInstaller *makeInstaller(void) { return SimulInstaller.new; }
+void showUpdates(void) {}
 
 id preference(NSString *key) { return preferences[key]; }
 void setPreference(NSString *key, id value) { preferences[key] = value; }
 void simul_command(const char *command, const char *value) {
+    if (!strcmp(command, "update-status")) {
+        progress = @(value);
+        return;
+    }
     assert(!strcmp(command, "update-available"));
     available = value ? @(value) : nil;
     changes++;
@@ -51,6 +92,8 @@ int main(void) {
         assert(!updates.timer && !updates.checking);
         [updates didCheck:@"0.13.10" etag:@"first"];
         assert([available isEqual:@"0.13.10"] && changes == 1);
+        [updates install:nil];
+        assert(!downloads && !updates.installer);
         [updates didCheck:@"0.13.10" etag:@"first"];
         assert(changes == 1);
         [updates didCheck:nil etag:nil];
@@ -66,6 +109,30 @@ int main(void) {
         setPreference(@"updates.automatic", @NO);
         [updates schedule];
         assert(!updates.checking && !updates.timer);
+        [updates didCheck:@"0.14.0" etag:@"third"];
+        assert(!downloads);
+        [updates install:nil];
+        [updates install:nil];
+        assert(downloads == 1 && [progress isEqual:@"Downloading…"]);
+        [updates didCheck:@"0.15.0" etag:@"late"];
+        assert([available isEqual:@"0.14.0"]);
+        updates.installer.failure = @"Update failed";
+        updates.installer.status = @"Retry update";
+        updates.installer.changed();
+        [updates didCheck:@"0.15.0" etag:@"newer"];
+        assert(!updates.installer.failure && [available isEqual:@"0.15.0"]);
+        [updates install:nil];
+        assert(downloads == 2 && !restarts);
+        updates.installer.ready = YES;
+        updates.installer.status = @"Restart now";
+        updates.installer.changed();
+        assert(!restarts && [progress isEqual:@"Restart now"]);
+        [updates install:nil];
+        [updates install:nil];
+        assert(restarts == 1 && [progress isEqual:@"Restarting…"]);
+        [updates.installer restartCancelled];
+        [updates install:nil];
+        assert(restarts == 2 && downloads == 2);
     }
     return 0;
 }
